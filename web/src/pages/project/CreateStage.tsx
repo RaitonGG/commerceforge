@@ -152,7 +152,7 @@ function Editor({ p, c, d, onChanged }: { p: any; c: any; d: any; onChanged: () 
       <div className="stack lg">
         <section className="card">
           <div className="card-head">
-            <div className="row" style={{ gap: 10 }}><h3>{c.title}</h3><Badge tone="outline">{c.angleLabel}</Badge><span className="small muted">v{c.currentVersion}{c.approvedVersion && c.approvedVersion !== c.currentVersion ? ` · v${c.approvedVersion} approved` : ''} · {c.generator === 'template' ? 'Template (no AI)' : c.generator}</span></div>
+            <div className="row wrap" style={{ gap: 10, minWidth: 0 }}><h3>{c.title}</h3><Badge tone="outline">{c.angleLabel}</Badge><span className="small muted">v{c.currentVersion}{c.approvedVersion && c.approvedVersion !== c.currentVersion ? ` · v${c.approvedVersion} approved` : ''} · {c.generator === 'template' ? 'Template (no AI)' : c.generator}</span></div>
             <div className="row"><Button size="sm" variant="text" icon={<Copy size={14} />} onClick={() => dup.mutate()}>Duplicate</Button><Button size="sm" variant="text" icon={<Trash2 size={14} />} onClick={() => setConfirmDelete(true)}>Delete</Button></div>
           </div>
           <div className="card-body stack lg">

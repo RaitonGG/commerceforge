@@ -21,7 +21,7 @@ export default function Settings() {
   return (
     <>
       <PageHead title="Settings" />
-      <nav className="tabs" aria-label="Settings sections">{tabs.map(t => <NavLink key={t.id} to={`/settings/${t.id}`} className={({ isActive }) => isActive || (t.id === 'workspace' && tab === 'workspace') ? 'active' : ''} role="tab" aria-selected={tab === t.id}>{t.label}</NavLink>)}</nav>
+      <nav className="tabs tabs-scroll" aria-label="Settings sections">{tabs.map(t => <NavLink key={t.id} to={`/settings/${t.id}`} className={({ isActive }) => isActive || (t.id === 'workspace' && tab === 'workspace') ? 'active' : ''} role="tab" aria-selected={tab === t.id}>{t.label}</NavLink>)}</nav>
       {q.isLoading ? <PageLoading /> : q.error ? <ErrorState error={q.error} /> : (
         <div style={{ maxWidth: 760 }}>
           {tab === 'workspace' && <Workspace s={q.data} />}

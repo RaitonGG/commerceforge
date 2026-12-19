@@ -77,7 +77,7 @@ function CampaignView({ c, d, onChanged, onReview }: { c: any; d: any; onChanged
   return (
     <div className="split launch">
       <div className="stack lg">
-        {c.stale && <Notice tone="warning" title="Upstream changed.">Approved creatives, the price or the store link changed since this draft was made. Check the copy and destination.</Notice>}
+        {c.stale && <Notice tone="warning" title="Earlier stages changed.">The supplier, price, store link or an approved creative changed since this draft was reviewed. Check the fields below, then use Review and authorize: reviewing takes in the current state, and any earlier authorization no longer applies.</Notice>}
         {live && (
           <section className="card">
             <div className="card-head"><h3>Performance</h3><div className="row"><span className="small muted">{c.metrics ? `Synced ${new Date(c.metrics.fetchedAt).toLocaleString()}` : 'Not synced yet'}</span><Button size="sm" variant="text" icon={<RefreshCw size={14} />} loading={sync.isPending} onClick={() => sync.mutate()}>Sync</Button></div></div>
@@ -220,7 +220,7 @@ function AuthorizeDialog({ c, onClose, onDone }: { c: any; onClose: () => void; 
   const rehearse = () => { markRehearsed(c.id); onClose(); toast({ text: 'Rehearsal done. Nothing was saved or sent.' }); };
   return (
     <Dialog title="Authorize advertising spend" onClose={onClose} wide
-      actions={<><Button variant="text" onClick={onClose}>Not now</Button>{c.isSample
+      actions={<>{!ack && <span className="small muted" style={{ alignSelf: 'center', marginRight: 'auto' }}>Tick the confirmation above to continue.</span>}<Button variant="text" onClick={onClose}>Not now</Button>{c.isSample
         ? <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} onClick={rehearse}>Rehearse authorizing {money(c.maxSpendCents, cur)}</Button>
         : <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} loading={m.isPending} onClick={() => m.mutate()}>Authorize {money(c.maxSpendCents, cur)} max spend</Button>}</>}>
       <div className="stack lg">

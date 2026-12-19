@@ -81,7 +81,7 @@ export interface Group { id: string; name: string; nameLocked: boolean; confiden
 export function GroupCard({ g, onOpen, rank }: { g: Group; onOpen: () => void; rank?: number }) {
   const m = g.representative?.media[0];
   return (
-    <button onClick={onOpen} className="card hover-card group-card" style={{ all: 'unset', boxSizing: 'border-box', cursor: 'pointer', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--surface-c-lowest)', border: '1px solid var(--outline-variant)', borderRadius: 'var(--r-lg)' }} aria-label={`Open product group ${g.name}`}>
+    <button onClick={onOpen} className="card hover-card group-card" aria-label={`Open product group ${g.name}`}>
       <div className="media ratio-43" style={{ borderRadius: 0 }}>
         {m ? <img src={m.url} alt="" loading="lazy" /> : null}
         <div className="overlay">{g.isSample && <SampleBadge />}{rank !== undefined && <Badge>#{rank}</Badge>}</div>
@@ -178,7 +178,11 @@ export function SearchPanel({ onDone, sampleOnly }: { onDone?: () => void; sampl
       ...(f.dateFrom ? { dateFrom: f.dateFrom } : {}), ...(f.dateTo ? { dateTo: f.dateTo } : {}),
       ...(f.mediaType !== 'all' ? { mediaType: f.mediaType } : {}), ...(f.advertiser.trim() ? { advertiser: f.advertiser.trim() } : {}),
     }),
-    onSuccess: (r: any) => { setNotes(r.notes ?? []); qc.invalidateQueries({ queryKey: ['groups'] }); qc.invalidateQueries({ queryKey: ['ads'] }); toast({ text: `Saved ${r.ids.length} ads` }); onDone?.(); },
+    onSuccess: (r: any) => {
+      const n = r.ids.length;
+      if (n === 0) { setNotes([`No ads matched${q ? ` “${q}”` : ''} in ${info?.name ?? 'this source'}. Nothing was saved; try other keywords, countries or filters.`, ...(r.notes ?? [])]); return; }
+      setNotes(r.notes ?? []); qc.invalidateQueries({ queryKey: ['groups'] }); qc.invalidateQueries({ queryKey: ['ads'] }); toast({ text: `Saved ${n} ad${n === 1 ? '' : 's'}${q ? ` for “${q}”` : ''}` }); onDone?.();
+    },
     onError,
   });
   return (
@@ -193,7 +197,7 @@ export function SearchPanel({ onDone, sampleOnly }: { onDone?: () => void; sampl
         <div style={{ alignSelf: 'flex-end' }}><Button variant="filled" icon={<Search size={18} />} loading={m.isPending} disabled={!!info && info.id !== 'sample' && !info.connected} onClick={() => m.mutate()}>Search</Button></div>
       </div>
       <div className="row wrap" style={{ gap: 6 }} role="group" aria-label="Countries">
-        <span className="small muted" style={{ marginRight: 4 }}>Countries</span>
+        <span className="small muted" style={{ marginRight: 4 }} title="Meta's Ad Library returns commercial ads only for EU countries and the UK.">Countries (EU and UK: the ad library's coverage)</span>
         {COUNTRIES.map(c => <button key={c} type="button" className="chip" style={{ height: 28 }} aria-pressed={countries.includes(c)} onClick={() => setCountries(x => x.includes(c) ? x.filter(y => y !== c) : [...x, c])}>{c}</button>)}
       </div>
       <div><Button size="sm" variant="text" aria-expanded={more} onClick={() => setMore(x => !x)}>{more ? 'Fewer filters' : 'More filters'}</Button></div>

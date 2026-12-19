@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PlugZap, ExternalLink, CheckCircle2 } from 'lucide-react';
+import { PlugZap, ExternalLink, CheckCircle2, ChevronRight } from 'lucide-react';
 import { get, put, post, del } from '../lib/api';
 import { PageHead } from '../components/Shell';
 import { Button, Badge, Status, PageLoading, ErrorState, Drawer, TextField, Notice, useErrorToast, useToast } from '../components/ui';
@@ -28,7 +28,7 @@ export default function Integrations() {
                 <button key={c.info.id} onClick={() => setOpen(c)} className="card hover-card" style={{ all: 'unset', boxSizing: 'border-box', cursor: 'pointer', padding: 18, border: '1px solid var(--outline-variant)', borderRadius: 16, background: 'var(--surface-c-lowest)', display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div className="row between"><b>{c.info.name}</b><Status value={c.status} /></div>
                   <span className="small muted">{c.info.summary}</span>
-                  <div className="row wrap" style={{ gap: 6 }}><Badge tone={STATUS_INFO[c.info.status]?.tone}>{STATUS_INFO[c.info.status]?.label}</Badge>{c.lastError && <Badge tone="error">Last test failed</Badge>}</div>
+                  <div className="row wrap" style={{ gap: 6 }}><Badge tone={STATUS_INFO[c.info.status]?.tone}>{STATUS_INFO[c.info.status]?.label}</Badge>{c.lastError && <Badge tone="error">Last test failed</Badge>}<span className="grow" /><span className="row" style={{ gap: 4, color: 'var(--primary)', font: 'var(--t-label-l)' }}>{c.status === 'connected' ? 'Manage' : 'Connect'}<ChevronRight size={16} aria-hidden /></span></div>
                 </button>
               ))}
             </div>

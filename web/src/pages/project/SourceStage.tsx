@@ -137,7 +137,7 @@ function EconomicsPanel({ p, data, onSaved }: { p: any; data: any; onSaved: () =
     <section className="card" style={{ position: 'sticky', top: 16 }}>
       <div className="card-head"><h3>Unit economics</h3>{data?.economics?.stale && <Badge tone="warning">Supplier changed</Badge>}</div>
       <div className="card-body stack lg">
-        <div className="grid c2" style={{ gap: 12 }}>
+        <div className="grid c2 keep2" style={{ gap: 12 }}>
           <BigNumber label="Break-even ROAS" value={r?.breakEvenRoas === null || r?.breakEvenRoas === undefined ? null : `${r.breakEvenRoas.toFixed(2)}×`} hint="Price ÷ contribution per order" />
           <BigNumber label="Break-even CPA" value={r?.breakEvenCpaCents === null || r?.breakEvenCpaCents === undefined ? null : money(r.breakEvenCpaCents, cur)} hint="Most you can pay per sale" />
           <BigNumber label="Contribution" value={r?.contributionCents === null || r?.contributionCents === undefined ? null : money(r.contributionCents, cur)} hint={r?.contributionMarginBps !== null && r?.contributionMarginBps !== undefined ? `${pctBps(r.contributionMarginBps)} margin before ads` : 'Before advertising'} negative={(r?.contributionCents ?? 0) < 0} />

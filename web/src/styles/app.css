@@ -61,7 +61,7 @@ img { display: block; max-width: 100%; }
 .card { background: var(--surface-c-lowest); border: 1px solid var(--outline-variant); border-radius: var(--r-lg); }
 .card.pad { padding: var(--s5); }
 .card.flat { background: var(--surface-c-low); border-color: transparent; }
-.card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s4) var(--s5); border-bottom: 1px solid var(--outline-variant); }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s4) var(--s5); border-bottom: 1px solid var(--outline-variant); }
 .card-head h2, .card-head h3 { margin: 0; font: var(--t-title-s); }
 .card-body { padding: var(--s5); }
 .section-title { font: var(--t-title-m); margin: 0 0 var(--s3); }
@@ -336,6 +336,10 @@ button.nav-item { border: 0; background: none; width: 100%; text-align: left; cu
 .carried li a span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 767px) { .carried ol { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
+/* Product group cards (a button styled as a card). */
+.group-card { appearance: none; font: inherit; color: inherit; text-align: left; margin: 0; padding: 0; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; overflow: hidden; background: var(--surface-c-lowest); border: 1px solid var(--outline-variant); border-radius: var(--r-lg); width: 100%; }
+.group-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
 /* Source: offers table. The economics card moves under the table until there is room for both side by side. */
 @media (max-width: 1500px) { .split.source-split { grid-template-columns: minmax(0, 1fr); } .split.source-split > aside { position: static; } }
 @media (max-width: 1100px) { .table.offers .col-detail { display: none; } }
@@ -358,12 +362,21 @@ button.nav-item { border: 0; background: none; width: 100%; text-align: left; cu
   .dialog .actions .btn { width: 100%; min-width: 0; white-space: normal; height: auto; min-height: 44px; }
   /* Touch targets. */
   .btn, .chip, .icon-btn { min-height: 44px; }
+  .chip { min-width: 44px; justify-content: center; }
+  .btn.icon { min-width: 44px; }
   .icon-btn { min-width: 44px; }
   .crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
   /* Discover groups: list rows with a thumbnail instead of full-width squares. */
-  .group-card { display: grid !important; grid-template-columns: 96px minmax(0, 1fr); align-items: stretch; }
+  .group-card { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: stretch; }
   .group-card > .media { aspect-ratio: auto !important; width: 96px; height: 100%; min-height: 96px; padding: 0 !important; }
   .group-card > .card-body { padding: 12px !important; }
 }
 /* Short landscape screens: hide the breadcrumb, let the rail scroll. */
 @media (max-height: 480px) { .crumbs { display: none; } .rail { overflow-y: auto; } }
+/* Result tiles stay two across on phones so results sit near the inputs. */
+@media (max-width: 767px) { .grid.c2.keep2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Phone: the project header is shorter so stage content starts sooner. */
+@media (max-width: 767px) { .sample-bar { padding: 8px 12px; font: var(--t-body-s); } .sample-bar .long { display: none; } }
+/* Settings tabs: a fade marks that the strip scrolls. */
+.tabs-scroll { mask-image: linear-gradient(to right, #000 85%, transparent); -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); }
+@media (max-width: 767px) { .page-head h1 { font: var(--t-title-l); } .page-head { margin-bottom: var(--s3) !important; } }

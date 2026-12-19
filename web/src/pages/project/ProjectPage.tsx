@@ -44,7 +44,7 @@ export default function ProjectPage() {
         </div>
         <div className="row"><Button variant="text" icon={<History size={18} />} onClick={() => setHistory(true)}>History</Button><ProjectMenu p={p} onRename={() => setRenaming(true)} /></div>
       </header>
-      {p.isSample && <div className="sample-bar" role="note"><AlertTriangle size={16} aria-hidden />Sample project — fictional ads, suppliers and numbers. It can be explored end to end but never published or spend money.</div>}
+      {p.isSample && <div className="sample-bar" role="note"><AlertTriangle size={16} aria-hidden /><span>Sample project: fictional data<span className="long"> (ads, suppliers and numbers) to explore end to end</span>. Nothing here is ever published or spent.</span></div>}
       <nav className="stepper" aria-label="Pipeline stages">
         {p.stages.map((s: any, i: number) => (
           <Link key={s.id} to={`/projects/${id}/${s.id}`} title={`${s.label}: ${STATUS_TEXT[s.status] ?? titleCase(s.status)}${s.summary ? ` — ${s.summary}` : ''}`} className={`step ${s.status} ${stage === s.id ? 'active' : ''}`} aria-current={stage === s.id ? 'step' : undefined}>

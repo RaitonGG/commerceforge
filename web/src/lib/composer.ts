@@ -76,8 +76,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, c: CreativeLike, brand:
       const cw = img.width * cover, ch = img.height * cover;
       ctx.save(); ctx.filter = 'blur(24px)'; ctx.globalAlpha = 0.45; ctx.drawImage(img, (W - cw) / 2, (H - ch) / 2, cw, ch); ctx.restore();
       const fit = Math.min(W / img.width, H / img.height) * 0.96 * (k / 1.08);
-      const w = img.width * fit, h = img.height * fit;
-      ctx.drawImage(img, (W - w) / 2 + dx, (H - h) / 2, w, h);
+      const w = img.width * fit, h = img.height * fit, x = (W - w) / 2 + dx, y = (H - h) / 2;
+      ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, unit * 3); ctx.clip(); ctx.drawImage(img, x, y, w, h); ctx.restore();
     } else {
       const scale = cover * k;
       const w = img.width * scale, h = img.height * scale;
