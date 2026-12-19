@@ -2,8 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppCtx } from '../context.js';
 import { now, json, uid } from '../db/db.js';
-import { listConnections, saveCredentials, removeConnection, recordResult, providerCtx, providerErrorToHttp, providerInfo } from '../services/connections.js';
+import { listConnections, credentials, saveCredentials, removeConnection, recordResult, providerCtx, providerErrorToHttp, providerInfo } from '../services/connections.js';
 import { ADS_PROVIDERS, SUPPLIER_PROVIDERS } from '../providers/registry.js';
+import { tiktokAuthorizeUrl, parseTiktokRedirect, exchangeTiktokCode } from '../providers/campaigns/tiktokAuth.js';
 import { AI_PROVIDERS, PRICE_PER_MTOK } from '../providers/ai/index.js';
 import { CAMPAIGN_ADAPTERS } from '../providers/campaigns/index.js';
 import { testShopify } from '../providers/store/shopify.js';
@@ -44,6 +45,46 @@ export function registerIntegrationRoutes(app: FastifyInstance, ctx: AppCtx) {
     const r = saveCredentials(ctx, org(req), id, values);
     audit(ctx, { orgId: org(req), userId: req.auth!.userId, action: 'connection.saved', target: id, ip: req.ip });
     return r;
+  });
+
+  // TikTok Ads: the advertiser approves the owner's TikTok developer app, and the token comes back by itself.
+  const tiktokPending = new Map<string, { orgId: string; userId: string; expires: number }>();
+  const tiktokRedirect = () => `${ctx.cfg.publicUrl}/integrations/tiktok`;
+  app.get('/api/integrations/tiktok_ads/oauth/info', async () => ({ redirectUri: tiktokRedirect() }));
+  app.post('/api/integrations/tiktok_ads/oauth/start', async (req) => {
+    requireRole(req, ['owner', 'admin']);
+    const creds = credentials(ctx, org(req), 'tiktok_ads') ?? {};
+    if (!creds.appId || !creds.appSecret) throw new HttpError(400, 'Save your TikTok app’s App ID and Secret first, then press Connect.');
+    const now_ = Date.now();
+    for (const [k, v] of tiktokPending) if (v.expires < now_) tiktokPending.delete(k);
+    const state = randomBytes(16).toString('base64url');
+    tiktokPending.set(state, { orgId: org(req), userId: req.auth!.userId, expires: now_ + 60 * 60_000 });
+    return { url: tiktokAuthorizeUrl(creds.appId, tiktokRedirect(), state), redirectUri: tiktokRedirect() };
+  });
+  app.post('/api/integrations/tiktok_ads/oauth/exchange', async (req) => {
+    requireRole(req, ['owner', 'admin']);
+    const b = z.object({ address: z.string().min(1).max(4000) }).parse(req.body);
+    const got = parseTiktokRedirect(b.address);
+    if (!got) throw new HttpError(400, 'That address has no approval code. Copy the whole address from the browser bar after approving in TikTok.');
+    // The state proves this approval was started here, by this person; TikTok always sends it back.
+    const pending = got.state ? tiktokPending.get(got.state) : undefined;
+    if (!pending || pending.expires < Date.now() || pending.orgId !== org(req) || pending.userId !== req.auth!.userId) throw new HttpError(400, 'This approval expired or was started in another session. Press Connect with TikTok again.');
+    tiktokPending.delete(got.state!);
+    const creds = credentials(ctx, org(req), 'tiktok_ads') ?? {};
+    if (!creds.appId || !creds.appSecret) throw new HttpError(400, 'Save your TikTok app’s App ID and Secret first.');
+    let tok;
+    try { tok = await exchangeTiktokCode(providerCtx(ctx, org(req), 'tiktok_ads'), creds.appId, creds.appSecret, got.authCode); }
+    catch (e) { recordResult(ctx, org(req), 'tiktok_ads', false, e instanceof Error ? e.message : String(e)); providerErrorToHttp(e); }
+    const keep = creds.advertiserId && tok!.advertiserIds.includes(creds.advertiserId) ? creds.advertiserId : tok!.advertiserIds[0];
+    saveCredentials(ctx, org(req), 'tiktok_ads', { accessToken: tok!.accessToken, ...(keep ? { advertiserId: keep } : {}) });
+    let message = `Connected. ${tok!.advertiserIds.length} ad account${tok!.advertiserIds.length === 1 ? '' : 's'} approved.`;
+    try {
+      const t = await testProvider(ctx, org(req), 'tiktok_ads');
+      recordResult(ctx, org(req), 'tiktok_ads', t.ok, t.ok ? undefined : t.message);
+      if (t.ok) message = `${t.message}${tok!.advertiserIds.length > 1 ? ` You approved ${tok!.advertiserIds.length} ad accounts; change the Advertiser ID to use another.` : ''}`;
+    } catch (e) { recordResult(ctx, org(req), 'tiktok_ads', false, e instanceof Error ? e.message : String(e)); }
+    audit(ctx, { orgId: org(req), userId: req.auth!.userId, action: 'connection.saved', target: 'tiktok_ads', meta: { via: 'oauth', accounts: tok!.advertiserIds.length }, ip: req.ip });
+    return { ok: true, message, advertiserIds: tok!.advertiserIds };
   });
 
   // OpenRouter's documented OAuth PKCE flow: the person signs in at OpenRouter, which returns a key on their own account.

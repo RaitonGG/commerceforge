@@ -38,6 +38,7 @@ export function App() {
             <Route path="/discover" element={<DiscoverPage />} />
             <Route path="/assets" element={<Assets />} />
             <Route path="/integrations" element={<Integrations />} />
+            <Route path="/integrations/tiktok" element={<Integrations />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/settings/:tab" element={<Settings />} />
             <Route path="/billing" element={<Billing />} />

@@ -204,57 +204,116 @@ async function ttCall(ctx: ProviderContext, method: 'GET' | 'POST', path: string
   return b.data;
 }
 
+/**
+ * TikTok location IDs for the target countries, read from the ad account with
+ * GET /search/region/ ("Get available locations by advertiser ID", checked
+ * 2026-12-19). A JSON map saved by older versions still wins.
+ */
+export async function tiktokLocationIds(ctx: ProviderContext, advertiserId: string, countries: string[]): Promise<string[]> {
+  let saved: Record<string, string> = {};
+  try { saved = JSON.parse(ctx.credentials?.locationIds || '{}'); } catch { /* ignore a broken old map */ }
+  let available: Record<string, string> | null = null;
+  const out: string[] = [];
+  const missing: string[] = [];
+  for (const cc of countries) {
+    if (saved[cc]) { out.push(String(saved[cc])); continue; }
+    if (!available) {
+      const d = await ttCall(ctx, 'GET', 'search/region/', { advertiser_id: advertiserId });
+      available = {};
+      for (const r of d?.region_list ?? []) if (r.region_level === 'COUNTRY' && r.country_code && r.region_id) available[String(r.country_code).toUpperCase()] = String(r.region_id);
+    }
+    if (available[cc]) out.push(available[cc]); else missing.push(cc);
+  }
+  if (missing.length) throw new ProviderError('bad_request', `TikTok does not offer ads in ${missing.join(', ')} for this ad account. Remove ${missing.length > 1 ? 'those countries' : 'that country'} from the campaign.`, 'tiktok_ads');
+  return out;
+}
+
+/**
+ * From 1 January 2027 TikTok's /campaign/create/ and /adgroup/create/ no longer
+ * make non-Search campaigns for the Sales objective (WEB_CONVERSIONS), so those
+ * go through the Upgraded Smart+ endpoints (smart_plus/...). Traffic, Reach and
+ * Video views keep the classic endpoints, which the change does not touch.
+ * Field names from TikTok's Upgraded Smart+ reference, read 2026-12-19.
+ */
+const usesSmartPlus = (objective: string) => objective === 'WEB_CONVERSIONS';
+
 export const tiktokAds: CampaignAdapter = {
   info: {
     id: 'tiktok_ads', name: 'TikTok Ads', category: 'campaigns', status: 'implemented_unverified',
     summary: 'Creates campaigns and ad groups in your TikTok ad account through the Business API.',
-    capabilities: ['Campaign with lifetime budget cap', 'Ad group with daily budget, schedule and locations', 'Pause and resume', 'Reporting: spend, impressions, clicks, CTR, CPC, conversions'],
+    capabilities: ['Connect with TikTok: approve once, no token to copy', 'Campaign with lifetime budget cap', 'Ad group with daily budget, schedule, countries and ages', 'Website sales campaigns on TikTok’s Smart+ setup, optimized for purchases on your pixel', 'Pause and resume', 'Reporting: spend, impressions, clicks, CTR, CPC, conversions'],
     unsupported: ['Ad creation from uploaded video (needs a TikTok video ID; upload manually in Ads Manager)', 'Interest targeting'],
     credentials: [
-      { key: 'accessToken', label: 'Access token', secret: true },
-      { key: 'advertiserId', label: 'Advertiser ID', secret: false },
-      { key: 'locationIds', label: 'Location IDs (JSON map country → TikTok location id)', secret: false, optional: true },
+      { key: 'appId', label: 'App ID', secret: false, optional: true, help: 'From your app on TikTok API for Business: My Apps → your app → Basic Information.' },
+      { key: 'appSecret', label: 'Secret', secret: true, optional: true, help: 'Same page as the App ID.' },
+      { key: 'accessToken', label: 'Access token', secret: true, help: 'Filled in when you press Connect with TikTok.' },
+      { key: 'advertiserId', label: 'Advertiser ID', secret: false, help: 'Filled in when you press Connect with TikTok. Change it to use another ad account you approved.' },
+      { key: 'pixelId', label: 'Pixel ID', secret: false, optional: true, help: 'Needed for Website conversions campaigns. In TikTok Ads Manager: Tools → Events → Web events.' },
     ],
-    approvals: ['TikTok for Business developer app approved for the Marketing API', 'An advertiser account with a payment method you control'],
-    limitations: ['Endpoint and field names come from TikTok’s official SDK; the docs portal could not be read. Run a test connection first.', 'No ad is created: the campaign and a disabled ad group are set up with your caps, and you add the video ad and enable the ad group in TikTok Ads Manager.', 'The ad account currency must match the campaign currency.'],
+    approvals: ['A developer app on TikTok API for Business with ad management permissions, approved by TikTok', 'An advertiser account with a payment method you control', 'A TikTok pixel on your store, for Website conversions campaigns'],
+    limitations: ['Not yet tested against a live TikTok ad account: run a test connection first.', 'No ad is created: the campaign and a paused ad group are set up with your caps, and you add the video ad and switch the ad group on in TikTok Ads Manager.', 'The ad account currency must match the campaign currency.'],
     costs: 'You pay TikTok for ad delivery.',
     docsUrl: 'https://business-api.tiktok.com/portal/docs',
     lastVerified: null,
   },
   async publish(ctx, c, opts) {
     const adv = ctx.credentials?.advertiserId;
-    if (!adv) throw new ProviderError('missing_credentials', 'Add the TikTok advertiser ID.', 'tiktok_ads');
-    let locations: Record<string, string> = {};
-    try { locations = JSON.parse(ctx.credentials?.locationIds || '{}'); } catch { /* validated below */ }
-    const locIds = c.countries.map(cc => locations[cc]).filter(Boolean);
-    if (locIds.length !== c.countries.length) throw new ProviderError('bad_request', 'Add TikTok location IDs for every target country in the connection settings.', 'tiktok_ads');
+    if (!adv) throw new ProviderError('missing_credentials', 'Connect your TikTok ad account first: Integrations → TikTok Ads → Connect with TikTok.', 'tiktok_ads');
+    const smart = usesSmartPlus(c.objective);
+    const pixel = ctx.credentials?.pixelId;
+    if (smart && !pixel) throw new ProviderError('bad_request', 'Website conversions campaigns need your TikTok pixel ID. Add it under Integrations → TikTok Ads, or choose the Traffic objective.', 'tiktok_ads');
     const info = await ttCall(ctx, 'GET', 'advertiser/info/', { advertiser_ids: [adv], fields: ['currency'] });
     requireAccountCurrency('TikTok', info?.list?.[0]?.currency, c, 'tiktok_ads');
-    const ids: Record<string, string> = {};
+    const locIds = await tiktokLocationIds(ctx, adv, c.countries);
+    const start = `${c.startDate} 00:00:00`, end = `${c.endDate} 23:59:59`;
+    const ids: Record<string, string> = smart ? { api: 'smart_plus' } : {};
     await building(ids, async () => {
-      const campaign = await ttCall(ctx, 'POST', 'campaign/create/', { advertiser_id: adv, campaign_name: c.name, objective_type: c.objective, budget_mode: 'BUDGET_MODE_TOTAL', budget: opts.maxSpendCents / 100, operation_status: 'DISABLE', request_id: numericRequestId(opts.idempotencyKey) });
-      ids.campaign = String(campaign.campaign_id);
-      const adgroup = await ttCall(ctx, 'POST', 'adgroup/create/', {
-        advertiser_id: adv, campaign_id: campaign.campaign_id, adgroup_name: `${c.name} · ${c.countries.join(',')}`,
-        budget_mode: 'BUDGET_MODE_DAY', budget: c.dailyBudgetCents / 100, schedule_type: 'SCHEDULE_START_END',
-        schedule_start_time: `${c.startDate} 00:00:00`, schedule_end_time: `${c.endDate} 23:59:59`,
-        optimization_goal: c.objective === 'WEB_CONVERSIONS' ? 'CONVERT' : c.objective === 'REACH' ? 'REACH' : 'CLICK',
-        billing_event: c.objective === 'REACH' ? 'CPM' : 'CPC', pacing: 'PACING_MODE_SMOOTH', placement_type: 'PLACEMENT_TYPE_AUTOMATIC',
-        location_ids: locIds, age_groups: tiktokAgeGroups(c.ageMin, c.ageMax), operation_status: 'DISABLE',
-      });
-      ids.adgroup = String(adgroup.adgroup_id);
+      if (smart) {
+        const campaign = await ttCall(ctx, 'POST', 'smart_plus/campaign/create/', {
+          advertiser_id: adv, request_id: numericRequestId(opts.idempotencyKey), campaign_name: c.name,
+          objective_type: 'WEB_CONVERSIONS', sales_destination: 'WEBSITE',
+          budget_optimize_on: false, budget_mode: 'BUDGET_MODE_TOTAL', budget: opts.maxSpendCents / 100, operation_status: 'DISABLE',
+        });
+        ids.campaign = String(campaign.campaign_id);
+        const adgroup = await ttCall(ctx, 'POST', 'smart_plus/adgroup/create/', {
+          advertiser_id: adv, request_id: numericRequestId(`${opts.idempotencyKey}:adgroup`), campaign_id: ids.campaign,
+          adgroup_name: `${c.name} · ${c.countries.join(',')}`, operation_status: 'DISABLE',
+          promotion_type: 'WEBSITE', optimization_goal: 'CONVERT', pixel_id: pixel, optimization_event: 'SHOPPING',
+          bid_type: 'BID_TYPE_NO_BID', billing_event: 'OCPM',
+          budget_mode: 'BUDGET_MODE_DAY', budget: c.dailyBudgetCents / 100,
+          schedule_type: 'SCHEDULE_START_END', schedule_start_time: start, schedule_end_time: end,
+          placement_type: 'PLACEMENT_TYPE_AUTOMATIC',
+          targeting_optimization_mode: 'MANUAL', targeting_spec: { location_ids: locIds, age_groups: tiktokAgeGroups(c.ageMin, c.ageMax) },
+        });
+        ids.adgroup = String(adgroup.adgroup_id);
+      } else {
+        const campaign = await ttCall(ctx, 'POST', 'campaign/create/', { advertiser_id: adv, campaign_name: c.name, objective_type: c.objective, budget_mode: 'BUDGET_MODE_TOTAL', budget: opts.maxSpendCents / 100, operation_status: 'DISABLE', request_id: numericRequestId(opts.idempotencyKey) });
+        ids.campaign = String(campaign.campaign_id);
+        const adgroup = await ttCall(ctx, 'POST', 'adgroup/create/', {
+          advertiser_id: adv, campaign_id: campaign.campaign_id, adgroup_name: `${c.name} · ${c.countries.join(',')}`,
+          budget_mode: 'BUDGET_MODE_DAY', budget: c.dailyBudgetCents / 100, schedule_type: 'SCHEDULE_START_END',
+          schedule_start_time: start, schedule_end_time: end,
+          optimization_goal: c.objective === 'REACH' ? 'REACH' : 'CLICK',
+          billing_event: c.objective === 'REACH' ? 'CPM' : 'CPC', pacing: 'PACING_MODE_SMOOTH', placement_type: 'PLACEMENT_TYPE_AUTOMATIC',
+          location_ids: locIds, age_groups: tiktokAgeGroups(c.ageMin, c.ageMax), operation_status: 'DISABLE',
+        });
+        ids.adgroup = String(adgroup.adgroup_id);
+      }
     });
+    const statusPath = smart ? 'smart_plus/campaign/status/update/' : 'campaign/status/update/';
     await switchOn(ids,
-      () => ttCall(ctx, 'POST', 'campaign/status/update/', { advertiser_id: adv, campaign_ids: [ids.campaign], operation_status: 'ENABLE' }),
-      () => ttCall(ctx, 'POST', 'campaign/status/update/', { advertiser_id: adv, campaign_ids: [ids.campaign], operation_status: 'DISABLE' }));
-    return { externalIds: { ...ids, note: 'No ad was created: add the video ad in TikTok Ads Manager and enable the ad group there. Nothing delivers until you do.' } };
+      () => ttCall(ctx, 'POST', statusPath, { advertiser_id: adv, campaign_ids: [ids.campaign], operation_status: 'ENABLE' }),
+      () => ttCall(ctx, 'POST', statusPath, { advertiser_id: adv, campaign_ids: [ids.campaign], operation_status: 'DISABLE' }));
+    return { externalIds: { ...ids, note: 'No ad was created: add the video ad in TikTok Ads Manager and switch the ad group on there. Nothing delivers until you do.' } };
   },
   async setStatus(ctx, ids, status) {
-    await ttCall(ctx, 'POST', 'campaign/status/update/', { advertiser_id: ctx.credentials?.advertiserId, campaign_ids: [ids.campaign], operation_status: status === 'active' ? 'ENABLE' : 'DISABLE' });
+    const path = ids.api === 'smart_plus' ? 'smart_plus/campaign/status/update/' : 'campaign/status/update/';
+    await ttCall(ctx, 'POST', path, { advertiser_id: ctx.credentials?.advertiserId, campaign_ids: [ids.campaign], operation_status: status === 'active' ? 'ENABLE' : 'DISABLE' });
   },
   async setDailyBudget(ctx, ids, daily, max) {
-    await ttCall(ctx, 'POST', 'campaign/update/', { advertiser_id: ctx.credentials?.advertiserId, campaign_id: ids.campaign, budget: max / 100 });
-    await ttCall(ctx, 'POST', 'adgroup/budget/update/', { advertiser_id: ctx.credentials?.advertiserId, budget: [{ adgroup_id: ids.adgroup, budget: daily / 100 }] });
+    const sp = ids.api === 'smart_plus' ? 'smart_plus/' : '';
+    await ttCall(ctx, 'POST', `${sp}campaign/update/`, { advertiser_id: ctx.credentials?.advertiserId, campaign_id: ids.campaign, budget: max / 100 });
+    await ttCall(ctx, 'POST', `${sp}adgroup/budget/update/`, { advertiser_id: ctx.credentials?.advertiserId, budget: [{ adgroup_id: ids.adgroup, budget: daily / 100 }] });
   },
   async metrics(ctx, ids): Promise<Record<string, Metric>> {
     const d = await ttCall(ctx, 'GET', 'report/integrated/get/', { advertiser_id: ctx.credentials?.advertiserId ?? '', report_type: 'BASIC', data_level: 'AUCTION_CAMPAIGN', dimensions: ['campaign_id'], metrics: ['spend', 'impressions', 'clicks', 'ctr', 'cpc', 'conversion'], query_lifetime: 'true', filtering: [{ field_name: 'campaign_ids', filter_type: 'IN', filter_value: JSON.stringify([ids.campaign]) }] });

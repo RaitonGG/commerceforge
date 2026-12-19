@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PlugZap, ExternalLink, CheckCircle2, ChevronRight } from 'lucide-react';
 import { get, put, post, del } from '../lib/api';
@@ -14,6 +15,17 @@ export default function Integrations() {
   const { me } = useSession();
   const q = useQuery({ queryKey: ['integrations'], queryFn: () => get('/api/integrations') });
   const [open, setOpen] = useState<any>(null);
+  // Back from TikTok's approval page at /integrations/tiktok?auth_code=…&state=…
+  const loc = useLocation(); const nav = useNavigate(); const toast = useToast(); const onError = useErrorToast(); const qc = useQueryClient();
+  const handled = useRef(false);
+  const tiktok = useMutation({ mutationFn: (address: string) => post('/api/integrations/tiktok_ads/oauth/exchange', { address }), onSuccess: (r: any) => { qc.invalidateQueries(); toast({ text: r.message }); }, onError });
+  useEffect(() => {
+    if (handled.current || loc.pathname !== '/integrations/tiktok') return;
+    handled.current = true;
+    const address = window.location.href;
+    nav('/integrations', { replace: true });
+    if (/[?&](auth_code|code)=/.test(address)) tiktok.mutate(address);
+  }, [loc.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   if (q.isLoading) return <PageLoading />;
   if (q.error) return <ErrorState error={q.error} retry={() => q.refetch()} />;
   const groups = Object.entries(CATEGORY).map(([k, label]) => ({ k, label, items: q.data.connections.filter((c: any) => c.info.category === k && (k !== 'billing' || me.mode === 'hosted')) })).filter(g => g.items.length);
@@ -84,6 +96,7 @@ function ProviderDrawer({ c, onClose }: { c: any; onClose: () => void }) {
               </div>
             )}
             {info.id === 'openrouter' && canEdit && <OpenRouterSignIn />}
+            {info.id === 'tiktok_ads' && canEdit && <TikTokConnect values={values} />}
             {info.credentials.map((f: any) => <TextField key={f.key} label={<>{f.label}{f.optional && <span className="muted"> (optional)</span>}</>} type={f.secret ? 'password' : 'text'} autoComplete="off" placeholder={f.placeholder} hint={f.help} value={values[f.key] ?? ''} disabled={!canEdit} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))} />)}
             {!canEdit && <Notice tone="neutral">Only owners and admins can change credentials.</Notice>}
             <div className="row wrap">
@@ -103,6 +116,35 @@ function ProviderDrawer({ c, onClose }: { c: any; onClose: () => void }) {
         <dl className="kv small"><dt>Costs</dt><dd>{info.costs}</dd>{info.docsUrl?.startsWith('http') && <><dt>Docs</dt><dd><a href={info.docsUrl} target="_blank" rel="noreferrer noopener" className="row">Provider documentation <ExternalLink size={12} /></a></dd></>}</dl>
       </div>
     </Drawer>
+  );
+}
+
+/** TikTok's advertiser approval: saves the app keys, opens TikTok, and the token comes back by itself. */
+function TikTokConnect({ values }: { values: Record<string, string> }) {
+  const qc = useQueryClient(); const toast = useToast(); const onError = useErrorToast();
+  const info = useQuery({ queryKey: ['tiktok-oauth-info'], queryFn: () => get('/api/integrations/tiktok_ads/oauth/info') });
+  const [address, setAddress] = useState('');
+  const start = useMutation({
+    mutationFn: async () => { await put('/api/integrations/tiktok_ads', { appId: values.appId ?? '', appSecret: values.appSecret ?? '' }); return post('/api/integrations/tiktok_ads/oauth/start'); },
+    onSuccess: (r: any) => { window.location.href = r.url; }, onError,
+  });
+  const paste = useMutation({ mutationFn: () => post('/api/integrations/tiktok_ads/oauth/exchange', { address }), onSuccess: (r: any) => { setAddress(''); qc.invalidateQueries(); toast({ text: r.message }); }, onError });
+  const ready = !!values.appId && !!values.appSecret;
+  return (
+    <div className="stack sm">
+      {info.data?.redirectUri && <p className="small" style={{ margin: 0 }}>Redirect URL to add in your TikTok app: <code style={{ userSelect: 'all', wordBreak: 'break-all' }}>{info.data.redirectUri}</code></p>}
+      <div className="row wrap">
+        <Button variant="filled" disabled={!ready} loading={start.isPending} onClick={() => start.mutate()}>Connect with TikTok</Button>
+        {!ready && <span className="small muted">Enter the App ID and Secret first.</span>}
+      </div>
+      <details className="small">
+        <summary>Approved, but the page after TikTok did not load?</summary>
+        <div className="stack sm" style={{ marginTop: 8 }}>
+          <TextField label="Address from the browser bar" placeholder="…?auth_code=…&state=…" value={address} onChange={e => setAddress(e.target.value)} />
+          <div><Button variant="outlined" disabled={!address.trim()} loading={paste.isPending} onClick={() => paste.mutate()}>Finish connecting</Button></div>
+        </div>
+      </details>
+    </div>
   );
 }
 

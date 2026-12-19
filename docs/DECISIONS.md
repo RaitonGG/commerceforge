@@ -70,3 +70,9 @@ Checked with real calls on 2026-12-19: all three text models answer and the imag
 ## Stripe plans need no setup (2026-12-19)
 
 The first checkout of a plan creates its Stripe product and price, found again later by the lookup key `commerceforge_<plan>_<currency>_<cents>_<interval>`. A changed price makes a new key and a new Stripe price; subscribers on the old price keep it until moved in Stripe. A `stripePriceId` in `config/plans.json` still wins.
+
+## TikTok: Connect button, automatic countries, Smart+ for website sales (2026-12-19)
+- Connect with TikTok replaces the hand-made token: the owner's app ID and secret are saved, TikTok's advertiser approval returns `auth_code` + `state` to `/integrations/tiktok`, and the server swaps it at `/oauth2/access_token/`. The state must match the person who started it, and works once. A paste-the-address fallback covers a redirect page that does not load.
+- Country location IDs come from `GET /search/region/` for the ad account; the old hand-typed JSON still wins when present.
+- From 1 January 2027 TikTok stops creating non-Search Sales campaigns on `/campaign/create/` and `/adgroup/create/`. Website conversions now use `smart_plus/campaign/create/` (WEBSITE, lifetime cap, CBO off, DISABLE) and `smart_plus/adgroup/create/` (CONVERT on the pixel's SHOPPING event, daily budget, DISABLE), with the Smart+ status and budget endpoints. Traffic, Reach and Video views stay on the classic endpoints.
+- Field names come from TikTok's API reference, read 2026-12-19. Nothing has run against a live TikTok account yet.

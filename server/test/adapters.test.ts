@@ -24,7 +24,7 @@ describe('TikTok publish sends the authorized maximum as a hard total, nothing l
     let n = 0;
     const r = recorder(u => u.includes('advertiser/info') ? { code: 0, data: { list: [{ currency: 'EUR' }] } } : { code: 0, data: { campaign_id: `c${++n}`, adgroup_id: `g${n}` } });
     const ctx = { credentials: { accessToken: 'test-token', advertiserId: '42', locationIds: '{"DE":"2921044"}' }, fetch: r.fetch, now: () => new Date() };
-    await tiktokAds.publish(ctx, cfg({ platform: 'tiktok', objective: 'WEB_CONVERSIONS' }), { maxSpendCents: 14000, creatives: [], idempotencyKey: 'k-0001' });
+    await tiktokAds.publish(ctx, cfg({ platform: 'tiktok', objective: 'TRAFFIC' }), { maxSpendCents: 14000, creatives: [], idempotencyKey: 'k-0001' });
     const camp = r.calls.find(c => c.url.endsWith('campaign/create/'))!;
     expect(camp.body.budget_mode).toBe('BUDGET_MODE_TOTAL');
     expect(camp.body.budget).toBe(140);
@@ -37,10 +37,39 @@ describe('TikTok publish sends the authorized maximum as a hard total, nothing l
     // enabling the campaign is the last call
     expect(r.calls.at(-1)!.url).toContain('campaign/status/update/');
   });
-  it('refuses to publish when a country has no TikTok location ID', async () => {
+  it('reads location IDs from the ad account and refuses a country TikTok does not offer, before creating anything', async () => {
+    const regions = { code: 0, data: { region_list: [{ region_id: '2921044', region_level: 'COUNTRY', country_code: 'DE' }, { region_id: '2950157', region_level: 'CITY', country_code: 'DE' }] } };
+    const r = recorder(u => u.includes('advertiser/info') ? { code: 0, data: { list: [{ currency: 'EUR' }] } } : u.includes('search/region') ? regions : { code: 0, data: { campaign_id: 'c1', adgroup_id: 'g1' } });
+    const ctx = { credentials: { accessToken: 't', advertiserId: '42' }, fetch: r.fetch, now: () => new Date() };
+    await tiktokAds.publish(ctx, cfg({ platform: 'tiktok', objective: 'TRAFFIC' }), { maxSpendCents: 14000, creatives: [], idempotencyKey: 'k-0002' });
+    expect(r.calls.find(c => c.url.endsWith('adgroup/create/'))!.body.location_ids).toEqual(['2921044']);
+    const r2 = recorder(u => u.includes('advertiser/info') ? { code: 0, data: { list: [{ currency: 'EUR' }] } } : u.includes('search/region') ? regions : { code: 0, data: {} });
+    await expect(tiktokAds.publish({ ...ctx, fetch: r2.fetch }, cfg({ platform: 'tiktok', objective: 'TRAFFIC', countries: ['DE', 'XX'] }), { maxSpendCents: 14000, creatives: [], idempotencyKey: 'k-0002b' })).rejects.toThrow(/does not offer ads in XX/);
+    expect(r2.calls.filter(c => c.url.includes('/create/'))).toHaveLength(0);
+  });
+  it('website sales go through Upgraded Smart+ (TikTok drops the old endpoints for Sales on 1 January 2027), paused, capped, purchase-optimized', async () => {
+    let n = 0;
+    const r = recorder(u => u.includes('advertiser/info') ? { code: 0, data: { list: [{ currency: 'EUR' }] } } : { code: 0, data: { campaign_id: `c${++n}`, adgroup_id: `g${n}` } });
+    const ctx = { credentials: { accessToken: 't', advertiserId: '42', pixelId: 'px1', locationIds: '{"DE":"2921044"}' }, fetch: r.fetch, now: () => new Date() };
+    const res = await tiktokAds.publish(ctx, cfg({ platform: 'tiktok', objective: 'WEB_CONVERSIONS' }), { maxSpendCents: 14000, creatives: [], idempotencyKey: 'k-0010' });
+    const urls = r.calls.map(c => c.url.replace('https://business-api.tiktok.com/open_api/v1.3/', '').split('?')[0]);
+    expect(urls).toEqual(['advertiser/info/', 'smart_plus/campaign/create/', 'smart_plus/adgroup/create/', 'smart_plus/campaign/status/update/']);
+    const camp = r.calls[1].body;
+    expect(camp).toMatchObject({ objective_type: 'WEB_CONVERSIONS', sales_destination: 'WEBSITE', budget_optimize_on: false, budget_mode: 'BUDGET_MODE_TOTAL', budget: 140, operation_status: 'DISABLE' });
+    const group = r.calls[2].body;
+    expect(group).toMatchObject({ operation_status: 'DISABLE', promotion_type: 'WEBSITE', optimization_goal: 'CONVERT', pixel_id: 'px1', optimization_event: 'SHOPPING', budget_mode: 'BUDGET_MODE_DAY', budget: 20 });
+    expect(group.targeting_spec).toEqual({ location_ids: ['2921044'], age_groups: ['AGE_25_34', 'AGE_35_44'] });
+    expect(res.externalIds.api).toBe('smart_plus');
+    // later pause and budget changes go to the Smart+ endpoints too
+    const t = recorder(() => ({ code: 0, data: {} }));
+    const tctx = { credentials: { accessToken: 't', advertiserId: '42' }, fetch: t.fetch, now: () => new Date() };
+    await tiktokAds.setStatus(tctx, res.externalIds, 'paused');
+    await tiktokAds.setDailyBudget(tctx, res.externalIds, 2500, 17500);
+    expect(t.calls.map(c => c.url.split('v1.3/')[1])).toEqual(['smart_plus/campaign/status/update/', 'smart_plus/campaign/update/', 'smart_plus/adgroup/budget/update/']);
+  });
+  it('website sales without a pixel are refused before anything is created', async () => {
     const r = recorder(() => ({ code: 0, data: {} }));
-    const ctx = { credentials: { accessToken: 't', advertiserId: '42', locationIds: '{}' }, fetch: r.fetch, now: () => new Date() };
-    await expect(tiktokAds.publish(ctx, cfg({ platform: 'tiktok', objective: 'WEB_CONVERSIONS' }), { maxSpendCents: 14000, creatives: [], idempotencyKey: 'k-0002' })).rejects.toThrow(/location/i);
+    await expect(tiktokAds.publish({ credentials: { accessToken: 't', advertiserId: '42' }, fetch: r.fetch, now: () => new Date() }, cfg({ platform: 'tiktok', objective: 'WEB_CONVERSIONS' }), { maxSpendCents: 14000, creatives: [], idempotencyKey: 'k-0011' })).rejects.toThrow(/pixel/);
     expect(r.calls).toHaveLength(0);
   });
 });
@@ -129,7 +158,7 @@ describe('publishing never spends past a failure or in the wrong currency', asyn
       expect(r.calls.filter(c => Object.keys(c.body).length > 0)).toHaveLength(0);
     }
     const t = recorder(u => u.includes('advertiser/info') ? { code: 0, data: { list: [{ currency: 'USD' }] } } : { code: 0, data: {} });
-    await expect(tiktokAds.publish({ credentials: { accessToken: 't', advertiserId: '42', locationIds: '{"DE":"1"}' }, fetch: t.fetch, now: () => new Date() }, cfg({ platform: 'tiktok', objective: 'WEB_CONVERSIONS' }), opts)).rejects.toThrow(/bills in USD/);
+    await expect(tiktokAds.publish({ credentials: { accessToken: 't', advertiserId: '42', locationIds: '{"DE":"1"}' }, fetch: t.fetch, now: () => new Date() }, cfg({ platform: 'tiktok', objective: 'TRAFFIC' }), opts)).rejects.toThrow(/bills in USD/);
     expect(t.calls).toHaveLength(1);
   });
 

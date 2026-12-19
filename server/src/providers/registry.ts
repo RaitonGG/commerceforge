@@ -64,9 +64,10 @@ const GET_KEYS: Record<string, NonNullable<ProviderInfo['getKeys']>> = {
     { text: 'Press Generate Access Token, tick the permissions, and press Get Token. Copy the token and the ad account ID (act_…) here, with your Page ID.', url: 'https://www.facebook.com/pages/?category=your_pages', linkLabel: 'Your Pages' },
   ] },
   tiktok_ads: { url: 'https://business-api.tiktok.com/portal/apps', steps: [
-    { text: 'Register as a developer on TikTok API for Business and create an app with campaign management permissions. TikTok reviews it.', url: 'https://business-api.tiktok.com/portal/apps', linkLabel: 'My apps' },
-    { text: 'TikTok retired sandbox ad accounts on 1 December 2026, so connect your real ad account: open the app’s advertiser authorization link, approve, and exchange the auth code for a long-term access token as TikTok’s guide shows.', url: 'https://business-api.tiktok.com/portal/docs', linkLabel: 'TikTok API docs' },
-    { text: 'Copy your advertiser ID from TikTok Ads Manager and paste it with the token. Connecting is safe: CommerceForge creates campaigns switched off and starts nothing until you authorize a maximum spend.', url: 'https://ads.tiktok.com', linkLabel: 'Ads Manager' },
+    { text: 'Register as a developer on TikTok API for Business and create an app with ad management permissions (campaigns, ad groups, reporting). TikTok reviews the app before it works.', url: 'https://business-api.tiktok.com/portal/apps', linkLabel: 'My apps' },
+    { text: 'In the app’s settings, add the redirect URL shown below, then copy the App ID and Secret from Basic Information into the fields here and press Save.', url: 'https://business-api.tiktok.com/portal/apps', linkLabel: 'My apps' },
+    { text: 'Press Connect with TikTok and approve your ad account. The token and advertiser ID fill in by themselves. Connecting is safe: CommerceForge creates campaigns switched off and starts nothing until you authorize a maximum spend.', url: 'https://ads.tiktok.com', linkLabel: 'Ads Manager' },
+    { text: 'For website sales campaigns, add your TikTok pixel ID (Ads Manager → Tools → Events).', url: 'https://ads.tiktok.com/i18n/events_manager', linkLabel: 'Events' },
   ] },
   anthropic: { url: 'https://platform.claude.com/settings/keys', steps: [
     { text: 'Sign in to the Claude Console and press Create Key. Copy the key (it starts with sk-ant-) and paste it here.', url: 'https://platform.claude.com/settings/keys', linkLabel: 'Claude Console keys' },
