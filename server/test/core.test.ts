@@ -3,10 +3,10 @@ import { randomBytes } from 'node:crypto';
 import { groupAds } from '../src/core/grouping.js';
 import { rankOffers, type SupplierOffer, type MatchResult } from '../src/core/suppliers.js';
 import { score, DEFAULT_WEIGHTS } from '../src/core/opportunity.js';
-import { canActivateProject } from '../src/core/entitlements.js';
+import { canActivateProject, canAddMember, canRenderMedia } from '../src/core/entitlements.js';
 import { encryptJson, decryptJson, redact } from '../src/security.js';
 import { verifyStripeSignature, signStripePayload } from '../src/providers/billing/stripe.js';
-import { loadConfig } from '../src/config.js';
+import { loadConfig, SELF_HOSTED_PLAN } from '../src/config.js';
 import { makeApp, Client } from './helpers.js';
 
 const ad = (id: string, advertiser: string, landingUrl: string, headline: string) => ({ id, advertiser, landingUrl, headline, body: null, platform: 'meta' });
@@ -50,13 +50,19 @@ describe('opportunity score', () => {
 });
 
 describe('plans', () => {
-  it('the configured hosted plans are 20/49/99 with 1/5/15 active products, and the limit blocks the next one', () => {
+  it('hosted plans: 20/49/99, Starter 5 products, Growth and Scale unlimited; no AI or render caps; seats enforced', () => {
     const cfg = loadConfig({ secretKey: randomBytes(32) });
     const byId = Object.fromEntries(cfg.plans.map(p => [p.id, p]));
     expect([byId.starter.priceCents, byId.growth.priceCents, byId.scale.priceCents]).toEqual([2000, 4900, 9900]);
-    expect([byId.starter.activeProjects, byId.growth.activeProjects, byId.scale.activeProjects]).toEqual([1, 5, 15]);
-    expect(canActivateProject(byId.starter, { activeProjects: 1, aiCreditsThisMonth: 0, mediaRendersThisMonth: 0 }, true).ok).toBe(false);
-    expect(canActivateProject(byId.growth, { activeProjects: 4, aiCreditsThisMonth: 0, mediaRendersThisMonth: 0 }, true).ok).toBe(true);
+    expect([byId.starter.activeProjects, byId.growth.activeProjects, byId.scale.activeProjects]).toEqual([5, null, null]);
+    for (const p of cfg.plans) { expect(p.monthlyAiCredits).toBeNull(); expect(p.monthlyMediaRenders).toBeNull(); }
+    const u = (n: number) => ({ activeProjects: n, aiCreditsThisMonth: 0, mediaRendersThisMonth: 9999 });
+    expect(canActivateProject(byId.starter, u(4), true).ok).toBe(true);
+    expect(canActivateProject(byId.starter, u(5), true).ok).toBe(false);
+    expect(canActivateProject(byId.growth, u(500), true).ok).toBe(true);
+    expect(canRenderMedia(byId.starter, u(0)).ok).toBe(true);
+    expect([canAddMember(byId.starter, 1).ok, canAddMember(byId.starter, 2).ok, canAddMember(byId.growth, 5).ok, canAddMember(byId.scale, 500).ok]).toEqual([true, false, false, true]);
+    expect(canAddMember(SELF_HOSTED_PLAN, 10_000).ok).toBe(true);
   });
 });
 

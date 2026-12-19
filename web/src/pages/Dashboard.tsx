@@ -96,7 +96,7 @@ export default function Dashboard() {
           <div className="card-body stack">
             <div className="row between"><span style={{ font: 'var(--t-title-m)' }}>{d.plan.name}</span>{d.mode === 'hosted' && <Status value={d.plan.status} />}</div>
             <div className="muted">{d.plan.activeProjects === null ? 'Unlimited active projects' : `${real.length} of ${d.plan.activeProjects} active product${d.plan.activeProjects === 1 ? '' : 's'}`}</div>
-            {d.usage && <div className="muted small">AI requests this month: {d.usage.aiCreditsThisMonth} · Video renders: {d.usage.mediaRendersThisMonth}</div>}
+            {d.usage && <div className="muted small">Video renders this month: {d.usage.mediaRendersThisMonth}</div>}
           </div>
         </section>
         <section className="card">

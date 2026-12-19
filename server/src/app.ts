@@ -9,6 +9,7 @@ import type { AppCtx } from './context.js';
 import { humanOnly, spendRule } from './http/agentPolicy.js';
 import { registerAgentTokenRoutes } from './http/agentTokens.js';
 import { registerMcp } from './mcp/server.js';
+import { registerOAuth } from './mcp/oauth.js';
 import { HttpError } from './http/errors.js';
 import { loadAuth, registerAuthRoutes } from './http/auth.js';
 import { ProviderError } from './providers/types.js';
@@ -119,7 +120,8 @@ export async function buildApp(ctx: AppCtx, opts: { logger?: boolean } = {}): Pr
   registerAssetRoutes(app, ctx);
   registerIntegrationRoutes(app, ctx);
   registerBillingRoutes(app, ctx);
-  registerMcp(app, ctx, routes);
+  const oauth = registerOAuth(app, ctx);
+  registerMcp(app, ctx, routes, oauth.resourceMetadataUrl);
   app.decorate('cfRoutes', routes);
 
   const dist = resolve(findRoot(), 'web', 'dist');
@@ -139,7 +141,8 @@ export async function buildApp(ctx: AppCtx, opts: { logger?: boolean } = {}): Pr
       return reply.header('content-security-policy', CSP).type('text/html').header('cache-control', 'no-cache').send(indexHtml());
     });
     app.addHook('onSend', async (req, reply, payload) => {
-      if (!req.url.startsWith('/api/') && String(reply.getHeader('content-type') ?? '').includes('text/html')) reply.header('content-security-policy', CSP);
+      // Pages that set their own policy (the OAuth approval screen) keep it.
+      if (!req.url.startsWith('/api/') && !reply.getHeader('content-security-policy') && String(reply.getHeader('content-type') ?? '').includes('text/html')) reply.header('content-security-policy', CSP);
       return payload;
     });
   } else {

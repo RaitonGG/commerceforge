@@ -14,7 +14,9 @@ import { audit } from '../services/audit.js';
 import { requireRole, requireInstanceAdmin } from '../http/auth.js';
 import { HttpError } from '../http/errors.js';
 import { hashPassword } from '../security.js';
+import { randomBytes, createHash } from 'node:crypto';
 import { orgPlan, usage } from '../services/billing.js';
+import { canAddMember } from '../core/entitlements.js';
 import { exportProject, getProject } from '../services/projects.js';
 
 async function testProvider(ctx: AppCtx, orgId: string, id: string) {
@@ -42,6 +44,41 @@ export function registerIntegrationRoutes(app: FastifyInstance, ctx: AppCtx) {
     const r = saveCredentials(ctx, org(req), id, values);
     audit(ctx, { orgId: org(req), userId: req.auth!.userId, action: 'connection.saved', target: id, ip: req.ip });
     return r;
+  });
+
+  // OpenRouter's documented OAuth PKCE flow: the person signs in at OpenRouter, which returns a key on their own account.
+  const openRouterPending = new Map<string, { orgId: string; userId: string; verifier: string; expires: number }>();
+  app.post('/api/integrations/openrouter/oauth/start', async (req) => {
+    requireRole(req, ['owner', 'admin']);
+    const now_ = Date.now();
+    for (const [k, v] of openRouterPending) if (v.expires < now_) openRouterPending.delete(k);
+    const verifier = randomBytes(32).toString('base64url');
+    const state = randomBytes(16).toString('base64url');
+    openRouterPending.set(state, { orgId: org(req), userId: req.auth!.userId, verifier, expires: now_ + 15 * 60_000 });
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    const callback = `${ctx.cfg.publicUrl}/settings/ai?connect=openrouter`;
+    const url = `https://openrouter.ai/auth?${new URLSearchParams({ callback_url: callback, code_challenge: challenge, code_challenge_method: 'S256', key_label: 'CommerceForge', state })}`;
+    return { url };
+  });
+
+  app.post('/api/integrations/openrouter/oauth/exchange', async (req) => {
+    requireRole(req, ['owner', 'admin']);
+    const b = z.object({ code: z.string().min(1).max(500), state: z.string().min(1).max(100) }).parse(req.body);
+    const pending = openRouterPending.get(b.state);
+    if (!pending || pending.expires < Date.now() || pending.orgId !== org(req) || pending.userId !== req.auth!.userId) throw new HttpError(400, 'This sign-in link expired or belongs to another session. Start again.');
+    openRouterPending.delete(b.state);
+    const r = await ctx.fetch('https://openrouter.ai/api/v1/auth/keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: b.code, code_verifier: pending.verifier, code_challenge_method: 'S256' }) });
+    const key = r.status === 200 ? json<{ key?: string }>(r.text, {}).key : undefined;
+    if (!key) throw new HttpError(502, `OpenRouter did not return a key (HTTP ${r.status}). Try again.`);
+    saveCredentials(ctx, org(req), 'openrouter', { apiKey: key });
+    try {
+      const t = await testProvider(ctx, org(req), 'openrouter');
+      recordResult(ctx, org(req), 'openrouter', t.ok, t.ok ? undefined : t.message);
+    } catch (e) { recordResult(ctx, org(req), 'openrouter', false, e instanceof Error ? e.message : String(e)); }
+    const ai = aiSettings(ctx, org(req));
+    if (!ai.defaultProvider) patchOrgSettings(org(req), { ai: { ...ai, defaultProvider: 'openrouter' } });
+    audit(ctx, { orgId: org(req), userId: req.auth!.userId, action: 'connection.saved', target: 'openrouter', meta: { via: 'oauth' }, ip: req.ip });
+    return { ok: true };
   });
 
   app.post('/api/integrations/:provider/test', async (req) => {
@@ -122,6 +159,9 @@ export function registerIntegrationRoutes(app: FastifyInstance, ctx: AppCtx) {
   app.post('/api/members', async (req) => {
     requireRole(req, ['owner', 'admin']);
     const b = z.object({ email: z.string().email().max(200), name: z.string().trim().min(1).max(100), role: z.enum(['admin', 'member']), tempPassword: z.string().min(10).max(200) }).parse(req.body);
+    const op = orgPlan(ctx, org(req));
+    const seats = canAddMember(op.plan, ctx.db.get<{ n: number }>('SELECT COUNT(*) n FROM memberships WHERE org_id = ?', org(req))!.n);
+    if (!seats.ok) throw new HttpError(402, seats.message, seats.code);
     const existing = ctx.db.get<{ id: string }>('SELECT id FROM users WHERE email = ?', b.email);
     const userId = existing?.id ?? uid('usr');
     if (!existing) ctx.db.run('INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?,?,?,?,?)', userId, b.email, b.name, await hashPassword(b.tempPassword), now());

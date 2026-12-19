@@ -8,6 +8,7 @@ import { getProject } from '../services/projects.js';
 import { HttpError } from '../http/errors.js';
 import { SAMPLE_PRODUCTS } from '../providers/sample/catalog.js';
 import { sampleArt } from '../providers/sample/art.js';
+import { samplePhoto } from '../providers/sample/photos.js';
 import { checkMediaAllowance, recordUsage } from '../services/billing.js';
 import { hmacHex, safeEqual } from '../security.js';
 
@@ -44,6 +45,11 @@ export function registerAssetRoutes(app: FastifyInstance, ctx: AppCtx) {
     const q = req.query as { w?: string; h?: string };
     const p = SAMPLE_PRODUCTS.find(x => x.slug === slug);
     if (!p) throw new HttpError(404, 'Not found');
+    const photo = samplePhoto(slug, variant);
+    if (photo) {
+      reply.header('content-type', photo.mime).header('cache-control', 'public, max-age=86400');
+      return photo.bytes;
+    }
     const idx = Number(variant);
     const bg = Number.isInteger(idx) && p.ads[idx] ? p.ads[idx].bg : variant.startsWith('offer-') ? '#F3F1EC' : ['#EEF1F4', '#F4EEE8', '#EEF3EC', '#F1EDF5'][variant.length % 4];
     const w = Math.min(1080, Math.max(100, Number(q.w) || 400)), hgt = Math.min(1920, Math.max(100, Number(q.h) || 400));

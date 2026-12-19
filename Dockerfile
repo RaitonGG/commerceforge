@@ -16,6 +16,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/web/dist ./web/dist
 COPY --from=build /app/config ./config
+COPY --from=build /app/assets/sample ./assets/sample
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]

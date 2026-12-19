@@ -118,12 +118,12 @@ async function waitForJob(app: FastifyInstance, auth: string, args: Json) {
   }
 }
 
-export function registerMcp(app: FastifyInstance, ctx: AppCtx, routes: { method: string; url: string }[]) {
+export function registerMcp(app: FastifyInstance, ctx: AppCtx, routes: { method: string; url: string }[], resourceMetadataUrl?: () => string) {
   let tools: RouteTool[] | null = null;
   const toolList = () => (tools ??= buildTools(routes));
 
   const unauthorized = (reply: FastifyReply, message: string) =>
-    reply.status(401).header('www-authenticate', 'Bearer realm="CommerceForge", error="invalid_token"').send(rpcError(null, -32001, message));
+    reply.status(401).header('www-authenticate', `Bearer realm="CommerceForge"${resourceMetadataUrl ? `, resource_metadata="${resourceMetadataUrl()}"` : ''}`).send(rpcError(null, -32001, message));
 
   async function handle(req: FastifyRequest, msg: RpcReq, auth: string) {
     const id = msg.id;
@@ -161,7 +161,7 @@ export function registerMcp(app: FastifyInstance, ctx: AppCtx, routes: { method:
   app.post('/mcp', async (req, reply) => {
     reply.header('cache-control', 'no-store');
     const auth = req.headers.authorization ?? '';
-    if (!auth) return unauthorized(reply, 'Send an agent token: Authorization: Bearer cfa_… (create one in Settings → Agents).');
+    if (!auth) return unauthorized(reply, 'Connect with OAuth (ChatGPT, Claude and other connector apps do this for you) or send an agent token: Authorization: Bearer cfa_… from Settings → Agents (MCP).');
     if (!loadAgentAuth(ctx, auth)) return unauthorized(reply, 'This agent token is not valid or was revoked.');
     const body = req.body as RpcReq | RpcReq[] | undefined;
     const batch = Array.isArray(body) ? body : [body];

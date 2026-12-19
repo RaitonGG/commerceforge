@@ -11,6 +11,7 @@ import type { AppCtx } from '../context.js';
 import { drawFrame, totalDuration, SIZES, type BrandLike, type CreativeLike, type ImageLike } from '../shared/composerDraw.js';
 import { SAMPLE_PRODUCTS } from '../providers/sample/catalog.js';
 import { sampleArt } from '../providers/sample/art.js';
+import { samplePhoto } from '../providers/sample/photos.js';
 import { safeFetch } from '../security.js';
 import { HttpError } from '../http/errors.js';
 
@@ -58,6 +59,8 @@ async function loadSceneImage(ctx: AppCtx, orgId: string, url: string): Promise<
     if (sample) {
       const p = SAMPLE_PRODUCTS.find(x => x.slug === sample[1]);
       if (!p) return null;
+      const photo = samplePhoto(sample[1], sample[2]);
+      if (photo) return await loadImage(photo.bytes);
       const idx = Number(sample[2]);
       const bg = Number.isInteger(idx) && p.ads[idx] ? p.ads[idx].bg : sample[2].startsWith('offer-') ? '#F3F1EC' : ['#EEF1F4', '#F4EEE8', '#EEF3EC', '#F1EDF5'][sample[2].length % 4];
       return await loadImage(Buffer.from(sampleArt(p.art, bg, { w: 1080, h: 1080 })));

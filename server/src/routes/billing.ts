@@ -63,7 +63,7 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: AppCtx) {
     const plan = orgPlan(ctx, o);
     const active = ctx.db.get<{ n: number }>(`SELECT COUNT(*) n FROM projects WHERE org_id = ? AND status = 'active' AND is_sample = 0`, o)!.n;
     return {
-      mode: ctx.cfg.mode, plan, usage: usage(ctx, o), activeProjects: active,
+      mode: ctx.cfg.mode, plan, usage: { ...usage(ctx, o), members: ctx.db.get<{ n: number }>('SELECT COUNT(*) n FROM memberships WHERE org_id = ?', o)!.n }, activeProjects: active,
       plans: ctx.cfg.plans, // hosted plans; shown for reference on self-hosted installs
       selfHosted: SELF_HOSTED_PLAN,
       checkoutAvailable: ctx.cfg.mode === 'hosted' && stripeKeyAllowed(ctx.cfg.stripe.secretKey),

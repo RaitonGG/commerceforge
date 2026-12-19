@@ -8,7 +8,7 @@ import type { Plan } from '../config.js';
 
 export interface UsageSnapshot { activeProjects: number; aiCreditsThisMonth: number; mediaRendersThisMonth: number; }
 
-export type Gate = { ok: true } | { ok: false; code: 'project_limit' | 'ai_limit' | 'media_limit' | 'inactive_subscription'; message: string };
+export type Gate = { ok: true } | { ok: false; code: 'project_limit' | 'member_limit' | 'ai_limit' | 'media_limit' | 'inactive_subscription'; message: string };
 
 export function canActivateProject(plan: Plan, usage: UsageSnapshot, subscriptionActive: boolean): Gate {
   if (!subscriptionActive) return { ok: false, code: 'inactive_subscription', message: 'Your subscription is not active. Choose a plan to continue.' };
@@ -32,6 +32,12 @@ export function canRenderMedia(plan: Plan, usage: UsageSnapshot): Gate {
   if (usage.mediaRendersThisMonth >= plan.monthlyMediaRenders) {
     return { ok: false, code: 'media_limit', message: `You have used the ${plan.monthlyMediaRenders} media renders included this month.` };
   }
+  return { ok: true };
+}
+
+export function canAddMember(plan: Plan, members: number): Gate {
+  if (plan.teamMembers === null) return { ok: true };
+  if (members >= plan.teamMembers) return { ok: false, code: 'member_limit', message: `${plan.name} includes ${plan.teamMembers} team member${plan.teamMembers === 1 ? '' : 's'}. Remove one or upgrade to add another.` };
   return { ok: true };
 }
 

@@ -2,13 +2,26 @@
 
 Every action in CommerceForge is a tool on its MCP server. An agent can run the whole pipeline, from ad research to a validated campaign, the same way you do in the app.
 
-## 1. Create a token
+## Connect Claude or ChatGPT (no token needed)
+
+Your CommerceForge must be on a public https address (the Hostinger button gives you one), because these apps connect from the cloud.
+
+- **Claude** (Pro, Max, Team and Enterprise): open Connectors, choose **+ Add → Add custom connector**, paste `https://your-commerceforge/mcp`, and pick **OAuth** with automatic registration.
+- **ChatGPT** (Business and Enterprise/Edu workspaces): open **Plugins → + → Add custom MCP server**, paste the same address, and pick OAuth.
+
+The app opens a CommerceForge page that names the app, your account and workspace, and what it can and cannot do. Click **Connect**. The connection shows under Settings → Agents (MCP) as a connected app, where you can disconnect it at any time. Connected apps never get the spend permission.
+
+Under the hood this is the MCP authorization flow: protected resource metadata at `/.well-known/oauth-protected-resource`, an OAuth 2.1 authorization server at `/.well-known/oauth-authorization-server`, dynamic client registration and PKCE (S256).
+
+## Other clients: create a token
+
+### 1. Create a token
 
 In the app, open **Settings → Agents (MCP)**, name the token (for example "Claude on my laptop") and click **Create token**. The token starts with `cfa_`. It is shown once and stored only as a hash, so copy it right away.
 
 Leave **Allow authorizing ad spend and publishing** off unless you want the agent to publish campaigns by itself. Only owners and admins can turn it on.
 
-## 2. Connect your client
+### 2. Connect your client
 
 The server address is your instance plus `/mcp`, for example `https://shop.example.com/mcp` or `http://localhost:8787/mcp`. The settings page shows the exact address.
 
@@ -18,7 +31,7 @@ The server address is your instance plus `/mcp`, for example `https://shop.examp
 claude mcp add --transport http commerceforge https://shop.example.com/mcp --header "Authorization: Bearer cfa_your_token"
 ```
 
-**Claude Desktop, Cursor and other clients** that take a JSON config:
+**Cursor, VS Code and other clients** that take a JSON config:
 
 ```json
 {
@@ -34,7 +47,7 @@ claude mcp add --transport http commerceforge https://shop.example.com/mcp --hea
 
 The server uses MCP's Streamable HTTP transport with JSON responses. It keeps no sessions, so it works behind any load balancer.
 
-## 3. Ask for something
+### 3. Ask for something
 
 > Use the sample project: run Discover, pick the best product group, choose the cheapest supplier that ships to Germany, write and approve the store, write two video concepts, approve the first, render it in 9:16 and prepare a Meta campaign for Germany at €20 a day. Stop before authorizing.
 

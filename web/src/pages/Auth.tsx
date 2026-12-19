@@ -23,6 +23,9 @@ export function AuthPage({ setup, allowSignup, onDone }: { setup: boolean; allow
     try {
       if (mode === 'signup') await post('/api/auth/signup', { name: form.name, email: form.email, password: form.password, orgName: form.orgName || undefined });
       else await post('/api/auth/signin', { email: form.email, password: form.password });
+      // Signing in to approve a connector (ChatGPT, Claude…): go back to the approval screen. Only that path is allowed.
+      const next = new URLSearchParams(window.location.search).get('next');
+      if (next && next.startsWith('/oauth/authorize?')) { window.location.assign(next); return; }
       onDone();
     } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
     finally { setBusy(false); }

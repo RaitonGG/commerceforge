@@ -16,6 +16,7 @@ const PlanSchema = z.object({
   currency: z.string().length(3),
   interval: z.enum(['month', 'year']),
   activeProjects: z.number().int().positive().nullable(), // null = unlimited
+  teamMembers: z.number().int().positive().nullable().default(null), // people in a workspace, owner included; null = unlimited
   monthlyAiCredits: z.number().int().nonnegative().nullable(),
   monthlyMediaRenders: z.number().int().nonnegative().nullable(),
   jobConcurrency: z.number().int().positive(),
@@ -52,10 +53,11 @@ export const SELF_HOSTED_PLAN: Plan = {
   currency: 'USD',
   interval: 'month',
   activeProjects: null,
+  teamMembers: null,
   monthlyAiCredits: null,
   monthlyMediaRenders: null,
   jobConcurrency: 4,
-  features: ['All five stages', 'Unlimited product projects', 'Bring your own API keys', 'Your own infrastructure'],
+  features: ['All five stages', 'Unlimited products, renders and team members', 'AI agents over MCP', 'Bring your own API keys', 'Your own server'],
   blurb: 'Run it on your own server with your own keys.',
 };
 

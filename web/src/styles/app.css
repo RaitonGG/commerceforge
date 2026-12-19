@@ -391,3 +391,17 @@ button.nav-item { border: 0; background: none; width: 100%; text-align: left; cu
 .get-keys { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4); border-radius: var(--r-md, 12px); background: var(--surface-c-low); }
 .get-keys-link { align-self: flex-start; white-space: normal; height: auto; min-height: 40px; text-align: left; }
 @media (max-width: 767px) { .get-keys-link { min-height: 44px; } }
+
+/* AI models: provider cards */
+.ai-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--s4); align-items: start; }
+.ai-card { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s5); }
+.ai-card.is-default { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.ai-card-head { display: flex; align-items: center; gap: var(--s3); }
+.ai-logo { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 18px; flex: none; }
+.ai-blurb { margin: 0; color: var(--on-surface-variant); }
+.ai-card-foot { display: flex; flex-direction: column; gap: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--outline-variant); }
+.seg { display: flex; padding: 3px; gap: 3px; border-radius: var(--r-md, 10px); background: var(--surface-c-high); }
+.seg button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--on-surface-variant); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.seg button.on { background: var(--surface-c-lowest); color: var(--on-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.seg button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.steps { margin: 0; padding-left: 18px; display: grid; gap: 6px; }

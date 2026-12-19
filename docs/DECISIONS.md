@@ -32,6 +32,14 @@ Supplier prices in another currency are shown but never converted. The user ente
 
 The sample is a normal project flagged `is_sample`, with fictional ads, suppliers and art drawn in code. Every screen labels it, and the authorization and publish paths refuse it on the server.
 
+## Hosted plans sell hosting, not limits (2026-12-19)
+
+Starter has 5 active products, Growth and Scale unlimited. No plan includes AI credits or caps video renders: AI runs on the customer's own key or a local Ollama model, and renders run on our server at no per-video cost. Plans differ by active products, team members and jobs running at once. Capping things that cost us nothing pushed buyers to self-host instead of paying for hosting.
+
+## ChatGPT and Claude connect over MCP with OAuth, not by reusing their logins (2026-12-19)
+
+Some desktop apps let users "sign in with ChatGPT/Claude" by reusing the official CLIs' OAuth client IDs (Codex CLI, Claude Code, Gemini CLI) to spend the user's subscription. That impersonates another vendor's client and breaks their terms, so CommerceForge does not do it. Instead it is an MCP server with standard OAuth 2.1 (protected-resource metadata, dynamic client registration, PKCE S256). Users add it as a custom connector in Claude or ChatGPT and chat there on their own plan. Tokens issued this way never get the spend permission. For API usage, OpenRouter's documented PKCE sign-in gives the user's own key without copying it.
+
 ## Defaults owners may want to change
 
 | Default | Where | Why |
@@ -40,7 +48,7 @@ The sample is a normal project flagged `is_sample`, with fictional ads, supplier
 | Assumed CPA = 35% of price | `routes/source.ts` | Placeholder so "after ads" shows something; marked "Estimate". |
 | First test budget = break-even CPA ÷ 5 per day, 7 days | `routes/launch.ts` | Small, bounded first test. |
 | Maximum campaign length 90 days | `core/campaign.ts` | Keeps every authorization bounded. |
-| Hosted plan limits | `config/plans.json` | Configurable. |
+| Hosted plan limits (5 / unlimited / unlimited products; 2 / 5 / unlimited members) | `config/plans.json` | Configurable. |
 
 ## Open for the owner
 

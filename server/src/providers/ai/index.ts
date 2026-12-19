@@ -123,7 +123,9 @@ export const gemini: AiProvider = {
   },
 };
 
-export const AI_PROVIDERS: AiProvider[] = [anthropic, openai, gemini, openaiCompatible, ollama];
+export const openrouter = openAiLike('openrouter', 'OpenRouter', 'https://openrouter.ai/api/v1', 'https://openrouter.ai/docs/quickstart', 'openrouter/auto', { summary: 'Hundreds of models (Claude, GPT, Gemini, Llama and more) through one OpenRouter account. Connect by signing in, no key to copy.', costs: 'Billed by OpenRouter to your own account per token; the price depends on the model you pick.' });
+
+export const AI_PROVIDERS: AiProvider[] = [anthropic, openai, gemini, openrouter, ollama, openaiCompatible];
 export const aiProvider = (id: string) => AI_PROVIDERS.find(p => p.info.id === id);
 
 /** Indicative list prices per million tokens in USD, for cost estimates only. Edit as prices change. */

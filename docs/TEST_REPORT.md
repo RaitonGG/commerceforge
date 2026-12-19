@@ -6,7 +6,7 @@ Date: 2026-12-19. Everything below was run on the owner's machine (macOS, Node 2
 
 | Check | Result |
 |---|---|
-| `npx vitest run` | 12 files, 87 tests pass (2026-12-19) |
+| `npx vitest run` | 15 files, 94 tests pass (2026-12-19) |
 | `npx tsc -p server/tsconfig.json --noEmit` | clean |
 | `npx tsc -p web/tsconfig.json --noEmit` | clean |
 | `npm run build` then `node server/dist/index.js` (NODE_ENV=production) | boots, `/api/health` ok, app served, key file created with mode 0600 |
@@ -89,3 +89,9 @@ Bugs found this way and fixed:
 ## Docker, tested 2026-12-19
 
 Image built locally with `docker build`. `deploy/hostinger/docker-compose.yml` started against that image and served `/api/health` and the app. README back up, wipe the volume, restore, sign in: all passed after one fix (the server now creates `/data/assets` at start, so the backup `tar` no longer fails on a fresh install). The GitHub Actions image workflow has not run yet; it runs when the repository is pushed.
+
+## 2026-12-19: plans, OpenRouter sign-in, ChatGPT and Claude connectors
+
+- `npm run typecheck` clean; `npx vitest run`: 15 files, 94 tests passed.
+- New: `oauth.test.ts` (MCP OAuth: discovery, registration rules, sign-in redirect, approval screen, CSRF, PKCE, single-use codes, token cannot spend, disconnect), `openrouter.test.ts` (PKCE sign-in with a fake OpenRouter: forged, foreign and reused state refused, key never returned), `samplephotos.test.ts` (real photo served when present, illustration otherwise).
+- Manual: the approval screen rendered on a local instance and Connect redirected to the registered loopback address with code, state and iss. "Sign in with OpenRouter" reached openrouter.ai. Not tested against the real Claude or ChatGPT apps: they need a public https address.

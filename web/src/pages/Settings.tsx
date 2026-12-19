@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { NavLink, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Trash2, UserPlus, ShieldAlert, Bot, Copy } from 'lucide-react';
+import { Download, Trash2, UserPlus, ShieldAlert, Bot, Copy, ExternalLink, KeyRound, LogIn } from 'lucide-react';
 import { get, put, post, del } from '../lib/api';
 import { PageHead } from '../components/Shell';
 import { Button, Badge, Notice, PageLoading, ErrorState, TextField, Switch, Dialog, useErrorToast, useToast } from '../components/ui';
@@ -57,34 +57,136 @@ function Workspace({ s }: { s: any }) {
   );
 }
 
+const AI_LOOK: Record<string, { color: string; company: string; blurb: string }> = {
+  anthropic: { color: '#D97757', company: 'Anthropic', blurb: 'Careful, natural copy. Strong at following the no-invented-claims rules.' },
+  openai: { color: '#10A37F', company: 'OpenAI', blurb: 'GPT models through the OpenAI API.' },
+  gemini: { color: '#4285F4', company: 'Google AI Studio', blurb: 'Fast and inexpensive, with a free tier on Google AI Studio.' },
+  openrouter: { color: '#6467F2', company: 'OpenRouter', blurb: 'One sign-in, hundreds of models from every lab. No key to copy.' },
+  ollama: { color: '#3B3B3B', company: 'On your own computer', blurb: 'Free and private: models run on your machine and nothing leaves it.' },
+  openai_compatible: { color: '#64748B', company: 'Any OpenAI-compatible server', blurb: 'LM Studio, vLLM, Together, Groq and other compatible endpoints.' },
+};
+
 function Ai({ s }: { s: any }) {
   const ai = s.ai;
-  const [provider, setProvider] = useState<string | null>(ai.defaultProvider);
-  const [model, setModel] = useState<string>(ai.defaultModel ?? '');
-  const [consent, setConsent] = useState<boolean>(ai.sendProjectData);
   const ints = useQuery({ queryKey: ['integrations'], queryFn: () => get('/api/integrations') });
   const qc = useQueryClient(); const toast = useToast(); const onError = useErrorToast();
-  const m = useMutation({ mutationFn: () => put('/api/settings/ai', { defaultProvider: provider, defaultModel: model || null, features: ai.features, sendProjectData: consent }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['settings'] }); toast({ text: 'Saved' }); }, onError });
-  const connected = new Set((ints.data?.connections ?? []).filter((c: any) => c.status === 'connected' || c.status === 'configured').map((c: any) => c.info.id));
-  const def = s.aiProviders.find((p: any) => p.id === provider);
+  const [params, setParams] = useSearchParams();
+  const save = useMutation({ mutationFn: (patch: any) => put('/api/settings/ai', { defaultProvider: ai.defaultProvider, defaultModel: ai.defaultModel, features: ai.features, sendProjectData: ai.sendProjectData, ...patch }), onSuccess: () => qc.invalidateQueries({ queryKey: ['settings'] }), onError });
+  // Back from OpenRouter's sign-in page with ?connect=openrouter&code=…&state=…
+  const exchange = useMutation({ mutationFn: (b: { code: string; state: string }) => post('/api/integrations/openrouter/oauth/exchange', b), onSuccess: () => { qc.invalidateQueries(); toast({ text: 'OpenRouter connected' }); }, onError });
+  const code = params.get('code'); const state = params.get('state');
+  useEffect(() => {
+    if (params.get('connect') === 'openrouter' && code && state && !exchange.isPending && !exchange.isSuccess) {
+      setParams({}, { replace: true });
+      exchange.mutate({ code, state });
+    }
+  }, [code, state]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (ints.isLoading) return <PageLoading />;
+  if (ints.isError) return <ErrorState error={ints.error} retry={() => ints.refetch()} />;
+  const byId = Object.fromEntries((ints.data.connections ?? []).map((c: any) => [c.info.id, c]));
+  const order = ['openrouter', 'anthropic', 'openai', 'gemini', 'ollama', 'openai_compatible'];
+  const providers = s.aiProviders.map((p: any) => ({ ...p, c: byId[p.id] })).filter((p: any) => p.c).sort((a: any, b: any) => (order.indexOf(a.id) + 99) % 99 - (order.indexOf(b.id) + 99) % 99);
   return (
     <div className="stack lg">
-      <Notice tone="info">Without an AI model, CommerceForge writes stores and ad concepts with built-in templates. They are complete and editable, and nothing leaves your server.</Notice>
-      <section className="card"><div className="card-body stack lg">
-        <div className="field"><label htmlFor="ai-p">Model provider</label>
-          <select id="ai-p" className="select" value={provider ?? ''} onChange={e => { setProvider(e.target.value || null); setModel(''); }}>
-            <option value="">None — use templates</option>
-            {s.aiProviders.map((p: any) => <option key={p.id} value={p.id}>{p.name}{connected.has(p.id) ? '' : ' (not connected)'}</option>)}
-          </select>
+      <section className="card ai-hero">
+        <div className="card-body stack">
+          <div className="row top" style={{ gap: 14 }}>
+            <Switch id="ai-consent" checked={ai.sendProjectData} onChange={v => save.mutate({ sendProjectData: v }, { onSuccess: () => toast({ text: v ? 'AI drafting is on' : 'AI drafting is off: templates only' }) })} label="Let AI write drafts with your project data" />
+            <div className="stack" style={{ gap: 4 }}>
+              <b>Let AI write drafts with your project data</b>
+              <span className="small muted">AI runs on your own account, so you pay the AI provider directly, usually cents per store or ad. The product, supplier facts, prices and saved reference ads are sent to the model you choose. Credentials and payment data never are. When this is off, CommerceForge writes complete drafts with built-in templates and nothing leaves your server.</span>
+            </div>
+          </div>
         </div>
-        {provider && <TextField label="Model" value={model} placeholder={def?.defaultModel} onChange={e => setModel(e.target.value)} hint={`Leave empty for ${def?.defaultModel}. Keys are added under Integrations.`} />}
-        {provider && !connected.has(provider) && <Notice tone="warning">Add this provider's key under Integrations first, or generation falls back to templates.</Notice>}
-        <div className="row top" style={{ gap: 14 }}>
-          <Switch checked={consent} onChange={setConsent} label="Send project data to the AI provider" />
-          <div className="stack" style={{ gap: 4 }}><b>Send project data to the AI provider</b><span className="small muted">Product details, supplier facts, prices and the text of saved reference ads are sent to the provider you choose to write drafts. Credentials and payment data are never sent. Off means templates only.</span></div>
+      </section>
+
+      <section className="card">
+        <div className="card-head"><h3>Use ChatGPT or Claude with your subscription</h3></div>
+        <div className="card-body stack">
+          <p>Add CommerceForge as a connector in Claude, ChatGPT or any app that supports MCP. You chat there, on the plan you already pay for, and it does the work in your workspace: research, sourcing, the store, the videos and the campaign drafts.</p>
+          <div className="row wrap"><NavLink className="btn tonal" to="/settings/agents"><Bot size={16} />Set up a connector</NavLink><span className="small muted">Ad spend still needs your approval here.</span></div>
         </div>
-        <div><Button variant="filled" loading={m.isPending} onClick={() => m.mutate()}>Save</Button></div>
-      </div></section>
+      </section>
+
+      <div className="ai-grid">
+        {providers.map((p: any) => <AiProviderCard key={p.id} p={p} isDefault={ai.defaultProvider === p.id} onDefault={() => save.mutate({ defaultProvider: p.id, defaultModel: null }, { onSuccess: () => toast({ text: `${p.name} is now the default` }) })} onClearDefault={() => save.mutate({ defaultProvider: null, defaultModel: null })} />)}
+      </div>
+    </div>
+  );
+}
+
+function AiProviderCard({ p, isDefault, onDefault, onClearDefault }: { p: any; isDefault: boolean; onDefault: () => void; onClearDefault: () => void }) {
+  const c = p.c; const info = c.info;
+  const look = AI_LOOK[p.id] ?? { color: '#64748B', company: '', blurb: info.summary };
+  const connected = c.status === 'connected' || c.status === 'configured';
+  const isOpenRouter = p.id === 'openrouter';
+  const [tab, setTab] = useState<'signin' | 'key'>(isOpenRouter ? 'signin' : 'key');
+  const [values, setValues] = useState<Record<string, string>>({});
+  const qc = useQueryClient(); const toast = useToast(); const onError = useErrorToast();
+  const refresh = () => qc.invalidateQueries({ queryKey: ['integrations'] });
+  const start = useMutation({ mutationFn: () => post('/api/integrations/openrouter/oauth/start'), onSuccess: (r: any) => { window.location.href = r.url; }, onError });
+  const saveAndTest = useMutation({
+    mutationFn: async () => { await put(`/api/integrations/${p.id}`, values); return post(`/api/integrations/${p.id}/test`); },
+    onSuccess: (r: any) => { setValues({}); refresh(); toast({ text: r.message ?? 'Connected' }); }, onError: (e) => { refresh(); onError(e); },
+  });
+  const disconnect = useMutation({ mutationFn: () => del(`/api/integrations/${p.id}`), onSuccess: () => { refresh(); if (isDefault) onClearDefault(); toast({ text: `${p.name} disconnected` }); }, onError });
+  const fields = info.credentials.filter((f: any) => f.key !== 'model' && !(f.key === 'baseUrl' && p.id === 'openai'));
+  const modelField = info.credentials.find((f: any) => f.key === 'model');
+  const dirty = Object.values(values).some(v => v.trim());
+  const pill = isDefault && connected ? <Badge tone="primary">Default</Badge> : connected ? <Badge tone="success">Connected</Badge> : c.status === 'error' ? <Badge tone="error">Check failed</Badge> : <Badge tone="outline">Not connected</Badge>;
+  return (
+    <article className={`card ai-card ${isDefault && connected ? 'is-default' : ''}`}>
+      <div className="ai-card-head">
+        <div className="ai-logo" style={{ background: look.color }} aria-hidden>{p.name.replace(/^Google /, '').slice(0, 1)}</div>
+        <div className="grow" style={{ minWidth: 0 }}><b>{p.name.replace(' (local)', '')}</b><div className="small muted">{look.company}</div></div>
+        {pill}
+      </div>
+      <p className="small ai-blurb">{look.blurb}</p>
+      {c.status === 'error' && c.lastError && <Notice tone="error">{c.lastError}</Notice>}
+      {isOpenRouter && (
+        <div className="seg" role="tablist" aria-label="How to connect OpenRouter">
+          <button role="tab" aria-selected={tab === 'signin'} className={tab === 'signin' ? 'on' : ''} onClick={() => setTab('signin')}>Sign in</button>
+          <button role="tab" aria-selected={tab === 'key'} className={tab === 'key' ? 'on' : ''} onClick={() => setTab('key')}><KeyRound size={14} aria-hidden />API key</button>
+        </div>
+      )}
+      {isOpenRouter && tab === 'signin' ? (
+        <div className="stack sm">
+          <Button variant={connected ? 'outlined' : 'filled'} icon={<LogIn size={16} />} loading={start.isPending} onClick={() => start.mutate()}>{connected ? 'Sign in again' : 'Sign in with OpenRouter'}</Button>
+          <span className="small muted">You approve it on openrouter.ai and can set a spending limit there. Usage is billed to your OpenRouter credits.</span>
+        </div>
+      ) : (
+        <div className="stack sm">
+          {fields.map((f: any) => (
+            <TextField key={f.key} label={f.label + (f.optional ? ' (optional)' : '')} type={f.secret ? 'password' : 'text'} autoComplete="off"
+              placeholder={c.fields[f.key] || f.placeholder || ''} value={values[f.key] ?? ''} onChange={e => setValues({ ...values, [f.key]: e.target.value })} />
+          ))}
+          <div className="row wrap" style={{ gap: 8 }}>
+            <Button variant={connected ? 'outlined' : 'filled'} size="sm" disabled={!dirty && !(p.id === 'ollama' && !connected)} loading={saveAndTest.isPending} onClick={() => saveAndTest.mutate()}>{connected ? 'Update and test' : 'Connect'}</Button>
+            {info.getKeys && <a className="btn text sm" href={info.getKeys.url} target="_blank" rel="noreferrer noopener">{p.id === 'ollama' ? 'Get Ollama' : 'Get a key'} <ExternalLink size={13} aria-hidden /></a>}
+          </div>
+        </div>
+      )}
+      {connected && (
+        <div className="ai-card-foot">
+          {modelField && <ModelPicker p={p} current={c.fields.model} />}
+          <div className="row wrap" style={{ gap: 8 }}>
+            {!isDefault ? <Button size="sm" variant="tonal" onClick={onDefault}>Use as default</Button> : <span className="small muted">Writes your stores and ads.</span>}
+            <Button size="sm" variant="text" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>Disconnect</Button>
+          </div>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function ModelPicker({ p, current }: { p: any; current: string }) {
+  const [model, setModel] = useState(current || '');
+  const qc = useQueryClient(); const toast = useToast(); const onError = useErrorToast();
+  const m = useMutation({ mutationFn: () => put(`/api/integrations/${p.id}`, { model }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['integrations'] }); toast({ text: 'Model saved' }); }, onError });
+  return (
+    <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
+      <div className="grow"><TextField label="Model" value={model} placeholder={p.defaultModel} onChange={e => setModel(e.target.value)} hint={`Empty uses ${p.defaultModel}.`} /></div>
+      <Button size="sm" variant="text" disabled={model === (current || '')} loading={m.isPending} onClick={() => m.mutate()}>Save</Button>
     </div>
   );
 }
@@ -140,6 +242,18 @@ function Agents() {
         </div>
       </section>
       <section className="card">
+        <div className="card-head"><h3>Connect ChatGPT, Claude or another app</h3></div>
+        <div className="card-body stack">
+          <p>Use CommerceForge from the AI app you already pay for. Add a custom connector with the address above, then approve it on the page that opens. No token to copy.</p>
+          <ul className="steps small">
+            <li><b>Claude</b> (Pro, Max, Team and Enterprise): Connectors → + Add → Add custom connector, and choose OAuth.</li>
+            <li><b>ChatGPT</b> (Business and Enterprise workspaces): Plugins → + → Add custom MCP server, and choose OAuth.</li>
+            <li><b>Cursor, VS Code and others</b>: add an MCP server with this address; they open the same approval page.</li>
+          </ul>
+          {/^http:\/\/(localhost|127\.)/.test(mcpUrl) && <Notice tone="warning">This server's address is on your own computer, so cloud apps such as ChatGPT and claude.ai cannot reach it. Desktop apps on this computer can. Put CommerceForge on a public https address (for example on Hostinger) to use the cloud apps.</Notice>}
+        </div>
+      </section>
+      <section className="card">
         <div className="card-head"><h3>New agent token</h3></div>
         <div className="card-body stack">
           <TextField label="Name" placeholder="Claude on my laptop" value={name} maxLength={80} onChange={e => setName(e.target.value)} hint="So you know which agent is which when you revoke one." />
@@ -152,17 +266,17 @@ function Agents() {
         </div>
       </section>
       <section className="card">
-        <div className="card-head"><h3>Your agent tokens</h3></div>
+        <div className="card-head"><h3>Connected apps and tokens</h3></div>
         {q.data.tokens.length === 0 ? <div className="card-body"><p className="muted">No tokens yet.</p></div> : (
           <div className="list">
             {q.data.tokens.map((t: any) => (
               <div key={t.id} className="list-item">
                 <div className="avatar" aria-hidden><Bot size={18} /></div>
                 <div className="grow">
-                  <div className="row"><b>{t.name}</b>{t.canSpend ? <Badge tone="warning">Can spend</Badge> : <Badge tone="outline">No spending</Badge>}</div>
+                  <div className="row"><b>{t.name}</b>{t.connectedApp && <Badge tone="info">Connected app</Badge>}{t.canSpend ? <Badge tone="warning">Can spend</Badge> : <Badge tone="outline">No spending</Badge>}</div>
                   <div className="small muted"><span className="mono">{t.prefix}…</span> · created {ago(t.createdAt)} · {t.lastUsedAt ? `last used ${ago(t.lastUsedAt)}` : 'never used'}</div>
                 </div>
-                <Button size="sm" variant="text" aria-label={`Revoke ${t.name}`} icon={<Trash2 size={16} />} loading={revoke.isPending && revoke.variables === t.id} onClick={() => revoke.mutate(t.id)} />
+                <Button size="sm" variant="text" aria-label={`Disconnect ${t.name}`} icon={<Trash2 size={16} />} loading={revoke.isPending && revoke.variables === t.id} onClick={() => revoke.mutate(t.id)} />
               </div>
             ))}
           </div>

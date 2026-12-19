@@ -46,6 +46,8 @@ export const DESCRIPTIONS: Record<string, string> = {
   'PUT /api/integrations/:provider': 'Save credentials for a provider. Body: the credential fields listed by get_providers, for example {"apiKey": "…"}.',
   'POST /api/integrations/:provider/test': 'Run the live connection test for a provider and record the result.',
   'DELETE /api/integrations/:provider': 'Disconnect a provider and delete its stored credentials.',
+  'POST /api/integrations/openrouter/oauth/start': 'Start OpenRouter sign-in. Returns a URL a person opens to approve; OpenRouter then returns them to Settings → AI models, which finishes the connection.',
+  'POST /api/integrations/openrouter/oauth/exchange': 'Finish OpenRouter sign-in with the code and state from the callback URL. Body: {"code": "…", "state": "…"}. Must be the same person who started it.',
   'POST /api/integrations/shopify/oauth/start': 'Start Shopify OAuth. Body: {"shop": "your-store.myshopify.com"}. Returns a URL a person opens to approve.',
   'POST /api/integrations/shopify/token': 'Connect Shopify with a store domain and an Admin API access token. Body: {"shop": "your-store.myshopify.com", "accessToken": "…"}. For a Dev Dashboard app use put_integrations_by_provider with shop, clientId and clientSecret.',
   // onboarding

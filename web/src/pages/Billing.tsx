@@ -20,15 +20,15 @@ export default function Billing() {
   const hosting = ref.data?.hosting;
   return (
     <>
-      <PageHead title="Plan" sub={self ? 'You run CommerceForge on your own server. Every stage and every feature is included, with no limits from us.' : 'Hosted plans differ only in how many products you work on at once and the usage included.'} />
+      <PageHead title="Plan" sub={self ? 'You run CommerceForge on your own server. Every stage and every feature is included, with no limits from us.' : 'Every hosted plan has all five stages, unlimited video renders and AI agents over MCP. AI runs on your own key or local model, so there are no AI credits to run out of.'} />
       {params.get('checkout') === 'success' && <div style={{ marginBottom: 16 }}><Notice tone="success">Thanks. Your plan updates as soon as the payment provider confirms it.</Notice></div>}
       {!self && (
         <section className="card" style={{ marginBottom: 24 }}>
           <div className="card-head"><h3>Current plan: {d.plan.plan.name}</h3><Badge tone={d.plan.active ? 'success' : 'warning'}>{d.plan.active ? 'Active' : d.plan.status === 'none' ? 'No subscription' : d.plan.status}</Badge></div>
           <div className="card-body grid c3">
-            <Meter label="Active products" value={d.usage.activeProjects} max={d.plan.plan.activeProjects} />
-            <Meter label="AI credits this month" value={d.usage.aiCreditsThisMonth} max={d.plan.plan.monthlyAiCredits} />
-            <Meter label="Video renders this month" value={d.usage.mediaRendersThisMonth} max={d.plan.plan.monthlyMediaRenders} />
+            <UsageStat label="Active products" value={d.usage.activeProjects} max={d.plan.plan.activeProjects} />
+            <UsageStat label="Team members" value={d.usage.members} max={d.plan.plan.teamMembers} />
+            <UsageStat label="Video renders this month" value={d.usage.mediaRendersThisMonth} max={d.plan.plan.monthlyMediaRenders} />
           </div>
           {d.subscription?.customer_ref && <div className="card-body" style={{ paddingTop: 0 }}><Button variant="outlined" loading={portal.isPending} onClick={() => portal.mutate()}>Manage billing</Button></div>}
         </section>
@@ -50,6 +50,16 @@ export default function Billing() {
       {!self && !d.checkoutAvailable && <div style={{ marginTop: 16 }}><Notice tone="neutral">Checkout is not configured on this server yet.</Notice></div>}
       <p className="small muted" style={{ marginTop: 24, maxWidth: 680 }}>Advertising spend is billed by Meta or TikTok directly to your ad account. Store, supplier and AI provider costs are billed by those providers. Plans never include or charge ad spend.</p>
     </>
+  );
+}
+
+function UsageStat({ label, value, max }: { label: string; value: number; max: number | null }) {
+  return (
+    <div className="stack sm">
+      <span className="small muted">{label}</span>
+      <b className="num">{value}{max === null ? <span className="muted small"> · unlimited</span> : <span className="muted small"> of {max}</span>}</b>
+      {max !== null && <Meter label={label} value={value} max={max} />}
+    </div>
   );
 }
 

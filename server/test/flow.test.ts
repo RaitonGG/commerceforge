@@ -34,7 +34,7 @@ describe('the five stages on the sample project', () => {
     expect(b.mode).toBe('self-hosted');
     expect(b.selfHosted.priceCents).toBe(0);
     expect(b.selfHosted.activeProjects).toBeNull();
-    expect(b.plans.map((p: any) => [p.id, p.priceCents, p.activeProjects])).toEqual([['starter', 2000, 1], ['growth', 4900, 5], ['scale', 9900, 15]]);
+    expect(b.plans.map((p: any) => [p.id, p.priceCents, p.activeProjects])).toEqual([['starter', 2000, 5], ['growth', 4900, null], ['scale', 9900, null]]);
     expect(b.checkoutAvailable).toBe(false);
   });
 

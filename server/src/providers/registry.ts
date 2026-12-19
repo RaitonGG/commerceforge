@@ -44,6 +44,7 @@ const GET_KEYS: Record<string, { url: string; steps: string }> = {
   anthropic: { url: 'https://console.anthropic.com/settings/keys', steps: 'Create a key and paste it here.' },
   openai: { url: 'https://platform.openai.com/api-keys', steps: 'Create a secret key and paste it here.' },
   gemini: { url: 'https://aistudio.google.com/apikey', steps: 'Create an API key and paste it here.' },
+  openrouter: { url: 'https://openrouter.ai/settings/keys', steps: 'Sign in with OpenRouter in Settings → AI models, or create a key here and paste it.' },
   ollama: { url: 'https://ollama.com/download', steps: 'Install Ollama, run “ollama pull llama3.1”, and keep the default address. No key needed.' },
   stripe: { url: 'https://dashboard.stripe.com/test/apikeys', steps: 'Keep Test mode on and copy the secret key into STRIPE_SECRET_KEY in .env.' },
 };

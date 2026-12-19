@@ -12,9 +12,9 @@ export function registerAgentTokenRoutes(app: FastifyInstance, ctx: AppCtx) {
   app.get('/api/agent-tokens', async (req) => {
     const a = req.auth!;
     return {
-      tokens: ctx.db.all<{ id: string; name: string; prefix: string; can_spend: number; created_at: string; last_used_at: string | null }>(
-        'SELECT id, name, prefix, can_spend, created_at, last_used_at FROM api_tokens WHERE user_id = ? AND org_id = ? AND revoked_at IS NULL ORDER BY created_at DESC', a.userId, a.orgId)
-        .map(t => ({ id: t.id, name: t.name, prefix: t.prefix, canSpend: !!t.can_spend, createdAt: t.created_at, lastUsedAt: t.last_used_at })),
+      tokens: ctx.db.all<{ id: string; name: string; prefix: string; can_spend: number; created_at: string; last_used_at: string | null; client_id: string | null }>(
+        'SELECT id, name, prefix, can_spend, created_at, last_used_at, client_id FROM api_tokens WHERE user_id = ? AND org_id = ? AND revoked_at IS NULL ORDER BY created_at DESC', a.userId, a.orgId)
+        .map(t => ({ id: t.id, name: t.name, prefix: t.prefix, canSpend: !!t.can_spend, createdAt: t.created_at, lastUsedAt: t.last_used_at, connectedApp: !!t.client_id })),
       mcpUrl: `${ctx.cfg.publicUrl}/mcp`,
     };
   });
