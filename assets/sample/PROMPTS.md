@@ -45,4 +45,4 @@ All products must be generic and unbranded: no logos, no text on the product, no
 
 ## Rights
 
-These are generated, so they are original. If you swap in other photos, use only ones you own or that are licensed for commercial reuse, and note the source here.
+The photos in this folder were generated with Google Gemini from the prompts above on 2026-12-19, so they are original. If you swap in other photos, use only ones you own or that are licensed for commercial reuse, and note the source here.
