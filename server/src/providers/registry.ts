@@ -13,8 +13,8 @@ export const SUPPLIER_PROVIDERS: SuppliersProvider[] = [aliexpressProvider, cjPr
 const builtinComposer: ProviderInfo = {
   id: 'browser_composer', name: 'Built-in video composer', category: 'media', status: 'implemented',
   summary: 'Renders storyboard scenes with your product images, captions and brand into WebM video in your browser.',
-  capabilities: ['9:16, 1:1, 4:5 and 16:9', 'Scene timing', 'Ken Burns motion', 'Captions', 'Brand end card', 'WebM export'],
-  unsupported: ['AI video generation', 'Voiceover audio', 'MP4 export (convert WebM with any tool if a platform needs MP4)'],
+  capabilities: ['9:16, 1:1, 4:5 and 16:9', 'Scene timing', 'Ken Burns motion', 'Captions', 'Brand end card', 'MP4 export where the browser supports it, WebM otherwise'],
+  unsupported: ['AI video generation', 'Voiceover audio', 'MP4 in Firefox (it records WebM only)'],
   credentials: [], approvals: [], limitations: ['Runs in the browser; export time equals video length.'], costs: 'Free', docsUrl: '/docs/creative', lastVerified: '2026-12-19',
 };
 
@@ -32,8 +32,24 @@ const stripeInfo: ProviderInfo = {
   limitations: ['Only active when COMMERCEFORGE_MODE=hosted.'], costs: 'Stripe processing fees.', docsUrl: 'https://docs.stripe.com/billing/subscriptions/build-subscriptions', lastVerified: null,
 };
 
+/** Direct links to the page where each provider's credentials are created (checked 2026-12-19). */
+const GET_KEYS: Record<string, { url: string; steps: string }> = {
+  meta_ad_library: { url: 'https://www.facebook.com/ads/library/api', steps: 'Confirm your identity with Meta from this page, create an app at developers.facebook.com, then press Generate Access Token in the Graph API Explorer.' },
+  tiktok_ad_library: { url: 'https://developers.tiktok.com/products/commercial-content-api', steps: 'Apply for the Commercial Content API. After approval, copy the client key and secret from your developer portal.' },
+  cj: { url: 'https://www.cjdropshipping.com/my.html#/authorize/API', steps: 'Sign in, press Add API, choose type API Key and copy it. If the page is missing, install the API app (App Store → Others) first.' },
+  aliexpress: { url: 'https://portals.aliexpress.com', steps: 'Join the affiliate program, create an app in the AliExpress Open Platform, then copy the App Key, App Secret and your tracking ID.' },
+  shopify: { url: 'https://dev.shopify.com', steps: 'In the Dev Dashboard create a free dev store and an app, install the app on the store, then copy the client ID and secret from the app’s Settings.' },
+  meta_ads: { url: 'https://developers.facebook.com/apps', steps: 'Open your app, add the Create and manage ads use case, then use Quickstart to create a sandbox ad account and generate a token. A sandbox account never spends.' },
+  tiktok_ads: { url: 'https://business-api.tiktok.com/portal', steps: 'Create a developer app. Its Sandbox Ad Account section shows an advertiser ID and a Generate access token button.' },
+  anthropic: { url: 'https://console.anthropic.com/settings/keys', steps: 'Create a key and paste it here.' },
+  openai: { url: 'https://platform.openai.com/api-keys', steps: 'Create a secret key and paste it here.' },
+  gemini: { url: 'https://aistudio.google.com/apikey', steps: 'Create an API key and paste it here.' },
+  ollama: { url: 'https://ollama.com/download', steps: 'Install Ollama, run “ollama pull llama3.1”, and keep the default address. No key needed.' },
+  stripe: { url: 'https://dashboard.stripe.com/test/apikeys', steps: 'Keep Test mode on and copy the secret key into STRIPE_SECRET_KEY in .env.' },
+};
+
 export function allProviderInfo(): ProviderInfo[] {
-  return [
+  return withKeys([
     ...ADS_PROVIDERS.map(p => p.info),
     ...SUPPLIER_PROVIDERS.map(p => p.info),
     shopifyInfo,
@@ -41,8 +57,10 @@ export function allProviderInfo(): ProviderInfo[] {
     ...AI_PROVIDERS.map(p => p.info),
     builtinComposer, ...plannedMedia,
     stripeInfo,
-  ];
+  ]);
 }
+
+const withKeys = (list: ProviderInfo[]) => list.map(i => (GET_KEYS[i.id] && !i.getKeys ? { ...i, getKeys: GET_KEYS[i.id] } : i));
 
 export const adsProvider = (id: string) => ADS_PROVIDERS.find(p => p.info.id === id);
 export const supplierProvider = (id: string) => SUPPLIER_PROVIDERS.find(p => p.info.id === id);

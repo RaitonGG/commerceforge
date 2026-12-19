@@ -386,3 +386,8 @@ button.nav-item { border: 0; background: none; width: 100%; text-align: left; cu
   .table.offers td:first-child { min-width: 200px !important; }
   .table.offers td, .table.offers th { padding-left: 10px; padding-right: 10px; }
 }
+
+/* Integrations: where to get the credentials */
+.get-keys { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4); border-radius: var(--r-md, 12px); background: var(--surface-c-low); }
+.get-keys-link { align-self: flex-start; white-space: normal; height: auto; min-height: 40px; text-align: left; }
+@media (max-width: 767px) { .get-keys-link { min-height: 44px; } }

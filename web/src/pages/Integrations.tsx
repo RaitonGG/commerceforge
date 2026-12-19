@@ -64,6 +64,12 @@ function ProviderDrawer({ c, onClose }: { c: any; onClose: () => void }) {
         {info.credentials.length > 0 && info.status !== 'planned' && (
           <section className="stack">
             <h3 className="section-title" style={{ margin: 0 }}>Credentials</h3>
+            {info.getKeys && (
+              <div className="get-keys">
+                <a href={info.getKeys.url} target="_blank" rel="noreferrer noopener" className="btn tonal get-keys-link">Get your {info.credentials.length > 1 ? 'keys' : 'key'} from {info.name.split(' (')[0]} <ExternalLink size={14} aria-hidden /></a>
+                <p className="small muted" style={{ margin: 0 }}>{info.getKeys.steps}</p>
+              </div>
+            )}
             {info.credentials.map((f: any) => <TextField key={f.key} label={<>{f.label}{f.optional && <span className="muted"> (optional)</span>}</>} type={f.secret ? 'password' : 'text'} autoComplete="off" placeholder={f.placeholder} hint={f.help} value={values[f.key] ?? ''} disabled={!canEdit} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))} />)}
             {!canEdit && <Notice tone="neutral">Only owners and admins can change credentials.</Notice>}
             <div className="row wrap">

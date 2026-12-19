@@ -26,6 +26,8 @@ export interface ProviderInfo {
   limitations: string[];
   costs: string;
   docsUrl: string;
+  /** Where the user gets the credentials, with the steps in one or two short sentences. */
+  getKeys?: { url: string; steps: string };
   lastVerified: string | null; // date the adapter was checked against the live service; null = never
 }
 
