@@ -14,7 +14,7 @@ export default function CreateStage({ project: p }: { project: any }) {
   const qc = useQueryClient();
   const nav = useNavigate();
   const onError = useErrorToast();
-  const q = useQuery({ queryKey: ['create', p.id], queryFn: () => get(`/api/projects/${p.id}/create`) });
+  const q = useQuery({ queryKey: ['create', p.id], queryFn: () => get(`/api/projects/${p.id}/create`), enabled: !!p.product });
   const [selected, setSelected] = useState<string | null>(null);
   const [job, setJob] = useState<any>(null);
   const refresh = () => { qc.invalidateQueries({ queryKey: ['create', p.id] }); qc.invalidateQueries({ queryKey: ['project', p.id] }); };
@@ -26,6 +26,7 @@ export default function CreateStage({ project: p }: { project: any }) {
   const autoRan = useRef(false);
   const buildOk = ['completed', 'approved', 'review'].includes(p.stages.find((s: any) => s.id === 'build')?.status);
   useEffect(() => { if (p.isSample && q.data && q.data.creatives.length === 0 && buildOk && !autoRan.current) { autoRan.current = true; concepts.mutate(3); } }, [q.data, p.isSample, buildOk]);
+  if (!p.product) return <div className="card"><Empty title="Choose a product first" action={<Button variant="filled" onClick={() => nav(`/projects/${p.id}/discover`)}>Go to Discover</Button>}>Ad concepts are written from the product you pick in Discover.</Empty></div>;
   if (q.isLoading) return <Skeleton h={480} r={16} />;
   const d = q.data;
   const current = d.creatives.find((c: any) => c.id === selected) ?? d.creatives[0];

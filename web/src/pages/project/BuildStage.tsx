@@ -13,7 +13,7 @@ export default function BuildStage({ project: p }: { project: any }) {
   const nav = useNavigate();
   const toast = useToast();
   const onError = useErrorToast();
-  const q = useQuery({ queryKey: ['build', p.id], queryFn: () => get(`/api/projects/${p.id}/build`) });
+  const q = useQuery({ queryKey: ['build', p.id], queryFn: () => get(`/api/projects/${p.id}/build`), enabled: !!p.product });
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [page, setPage] = useState('home');
   const [job, setJob] = useState<any>(null);
@@ -33,6 +33,7 @@ export default function BuildStage({ project: p }: { project: any }) {
   const autoRan = useRef(false);
   const sourceOk = ['completed', 'review'].includes(p.stages.find((s: any) => s.id === 'source')?.status);
   useEffect(() => { if (p.isSample && d && !d.content && sourceOk && !autoRan.current) { autoRan.current = true; generate.mutate(undefined); } }, [d, p.isSample, sourceOk]);
+  if (!p.product) return <div className="card"><Empty title="Choose a product first" action={<Button variant="filled" onClick={() => nav(`/projects/${p.id}/discover`)}>Go to Discover</Button>}>The store draft is written from the product you pick in Discover.</Empty></div>;
   if (q.isLoading) return <Skeleton h={480} r={16} />;
   const hasSupplier = p.stages.find((s: any) => s.id === 'source')?.status === 'completed' || p.stages.find((s: any) => s.id === 'source')?.status === 'review';
   if (!d.content) return (

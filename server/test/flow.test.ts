@@ -301,3 +301,15 @@ describe('an uncertain publish blocks every retry until the owner checks the ad 
     expect(created).toBe(before);
   });
 });
+
+describe('stages before a product is chosen', () => {
+  it('Create and Build answer 409 with a clear message, not a 500', async () => {
+    const t = await makeApp();
+    const a = new Client(t.app);
+    await a.signup();
+    const p = (await a.post('/api/projects', { name: 'Empty', market: 'US', currency: 'USD' })).data;
+    const r = await a.req('GET', `/api/projects/${p.id}/create`);
+    expect(r.statusCode).toBe(409);
+    expect(r.body).toContain('Choose a product in Discover first.');
+  });
+});

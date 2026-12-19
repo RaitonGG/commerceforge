@@ -1,4 +1,5 @@
 import type { AppCtx } from '../context.js';
+import { HttpError } from '../http/errors.js';
 import { json } from '../db/db.js';
 import type { GenContext } from '../generators/context.js';
 import type { SupplierOffer } from '../core/suppliers.js';
@@ -9,7 +10,7 @@ import type { StoreContent } from '../generators/schemas.js';
 /** Assemble everything the earlier stages hold into the generator context. */
 export function genContext(ctx: AppCtx, p: ProjectRow, seed = Date.now() % 100000): GenContext {
   const prod = product(p);
-  if (!prod) throw new Error('No product selected');
+  if (!prod) throw new HttpError(409, 'Choose a product in Discover first.');
   const sel = selection(ctx, p.id);
   const offerRow = sel?.primary_offer_id ? ctx.db.get<{ data: string }>('SELECT data FROM supplier_offers WHERE id = ?', sel.primary_offer_id) : undefined;
   const offer = offerRow ? json<SupplierOffer>(offerRow.data, {} as SupplierOffer) : null;
