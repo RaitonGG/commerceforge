@@ -15,7 +15,7 @@ Verified on https://www.hostinger.com/open-source-partners (2026-12-19):
 - People who deploy through the button get **20% off**.
 - Hostinger checks that your public repository is ready for one-click deployment.
 
-1. Apply with **Become a partner** on that page, using the public repository URL.
+1. Done 2026-12-19: joined the waitlist (the program is not open yet). Hostinger emails the account owner when it launches; then list the app and copy the referral code.
 2. Replace `REPLACE_WITH_HOSTINGER_REFERRAL_CODE` in `README.md` with your referral code.
 3. Test the button yourself up to the checkout page, without buying.
 4. To show Hostinger inside the app as well (Plan page, with a disclosure), set `AFFILIATE_HOSTINGER_URL` on your instance.
