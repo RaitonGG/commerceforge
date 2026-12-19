@@ -108,7 +108,7 @@ The hosted service is opening soon. **Star and watch this repository** (Watch â†
 
 ## Self-host in one click
 
-[![Deploy on Hostinger](https://assets.hostinger.com/vps/deploy.svg)](https://www.hostinger.com/docker-hosting?compose_url=https://raw.githubusercontent.com/RaitonGG/commerceforge/main/deploy/hostinger/docker-compose.yml&REFERRALCODE=REPLACE_WITH_HOSTINGER_REFERRAL_CODE)
+[![Deploy on Hostinger](https://assets.hostinger.com/vps/deploy.svg)](https://www.hostinger.com/docker-hosting?compose_url=https://raw.githubusercontent.com/RaitonGG/commerceforge/main/deploy/hostinger/docker-compose.yml&REFERRALCODE=S7ZNOTABODCM)
 
 The button opens Hostinger's Docker VPS checkout with CommerceForge already set up. Using it gives you **20% off** Hostinger, and the project earns a referral commission that pays for its development. Any VPS with 1 vCPU and 2 GB RAM is enough. When it's running, open `http://<your-server-ip>/` and create your account straight away: the first account becomes the administrator and sign-up closes behind it.
 

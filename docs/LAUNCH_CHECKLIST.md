@@ -16,7 +16,7 @@ Verified on https://www.hostinger.com/open-source-partners (2026-12-19):
 - Hostinger checks that your public repository is ready for one-click deployment.
 
 1. Done 2026-12-19: joined the waitlist (the program is not open yet). Hostinger emails the account owner when it launches; then list the app and copy the referral code.
-2. Replace `REPLACE_WITH_HOSTINGER_REFERRAL_CODE` in `README.md` with your referral code.
+2. Done (2026-12-19): the README deploy button and `PROJECT_REFERRAL_LINKS.hostinger` carry referral code S7ZNOTABODCM.
 3. Test the button yourself up to the checkout page, without buying.
 4. To show Hostinger inside the app as well (Plan page, with a disclosure), set `AFFILIATE_HOSTINGER_URL` on your instance.
 

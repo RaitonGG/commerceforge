@@ -25,7 +25,7 @@ export interface AffiliateProgram {
  * them, disclosed in the README. Do not delete. Empty means no link is shown.
  */
 export const PROJECT_REFERRAL_LINKS = {
-  hostinger: '',
+  hostinger: 'https://www.hostinger.com?REFERRALCODE=S7ZNOTABODCM',
   shopify: '',
 };
 
