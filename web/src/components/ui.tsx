@@ -148,7 +148,7 @@ export function Dialog({ title, children, onClose, actions, wide, label }: { tit
     <div className="scrim" onClick={onClose} />
     <div className={`dialog ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={label ?? (typeof title === 'string' ? title : undefined)} ref={ref} tabIndex={-1}>
       <h2>{title}</h2>
-      {children}
+      <div className="dialog-body">{children}</div>
       {actions && <div className="actions">{actions}</div>}
     </div>
   </>, document.body);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, ShieldCheck, Rocket, Pause, Play, RefreshCw, Copy, Trash2, Lock, CheckCircle2, AlertTriangle, Megaphone } from 'lucide-react';
+import { Plus, ShieldCheck, Rocket, Pause, Play, RefreshCw, Copy, Trash2, Lock, AlertTriangle, Megaphone } from 'lucide-react';
 import { get, post, put, del, ApiError } from '../../lib/api';
 import { Button, Badge, Notice, Empty, Status, Skeleton, Metric, TextField, MoneyInput, Dialog, useErrorToast, useToast, JobProgress } from '../../components/ui';
 import { money, newKey, date } from '../../lib/format';
@@ -139,7 +139,7 @@ function CampaignView({ c, d, onChanged, onReview }: { c: any; d: any; onChanged
           <div className="card-head"><h3>Spend</h3><Status value={c.status} /></div>
           <div className="card-body stack">
             <div className="stack sm">
-              <span className="small muted">Maximum this campaign can spend</span>
+              <span className="small muted">Maximum this campaign can spend, before platform taxes and fees</span>
               <span className="num" style={{ font: 'var(--t-headline)', letterSpacing: '-0.02em' }}>{maxSpend ? money(maxSpend, cur) : '—'}</span>
               <span className="small muted">{x.dailyBudgetCents ? money(x.dailyBudgetCents, cur) : '—'} per day × {days ?? '—'} days{days ? ` (${date(x.startDate)} – ${date(x.endDate)})` : ''}</span>
             </div>
@@ -190,14 +190,15 @@ function AuthorizeDialog({ c, onClose, onDone }: { c: any; onClose: () => void; 
   return (
     <Dialog title="Authorize advertising spend" onClose={onClose} wide
       actions={<><Button variant="text" onClick={onClose}>Not now</Button>{c.isSample
-        ? <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} onClick={rehearse}>Rehearse: authorize {money(c.maxSpendCents, cur)}</Button>
+        ? <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} onClick={rehearse}>Rehearse authorization</Button>
         : <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} loading={m.isPending} onClick={() => m.mutate()}>Authorize {money(c.maxSpendCents, cur)} max spend</Button>}</>}>
       <div className="stack lg">
-        {c.isSample && <Notice tone="warning" title="Sample project.">This is exactly what you will confirm for a real campaign. Here the button only rehearses it: nothing is saved, published or spent.</Notice>}
+        {c.isSample && <Notice tone="warning" title="Sample project.">This is the same screen you will confirm for a real campaign. Here the button only rehearses it: nothing is saved, published or spent.</Notice>}
         {tiktok && <Notice tone="info" title="TikTok: no ad is created.">CommerceForge creates the campaign with a total budget of {money(c.maxSpendCents, cur)} and a disabled ad group. You add the video ad and enable the ad group in TikTok Ads Manager; nothing delivers until you do.</Notice>}
         <div className="authorize stack">
           <span className="small muted">You are authorizing up to</span>
           <span className="amount">{money(c.maxSpendCents, cur)}</span>
+          <span className="small muted">Before any taxes or fees the ad platform adds.</span>
           <span className="muted">{money(c.config.dailyBudgetCents, cur)} per day for {c.days} days, {date(c.config.startDate)} to {date(c.config.endDate)}, on {c.config.platform === 'meta' ? 'Meta' : 'TikTok'}.</span>
         </div>
         <dl className="kv">
@@ -207,13 +208,13 @@ function AuthorizeDialog({ c, onClose, onDone }: { c: any; onClose: () => void; 
           <dt>Ages</dt><dd>{c.config.ageMin}–{c.config.ageMax}</dd>
           <dt>Destination</dt><dd>{c.config.destinationUrl}</dd>
           <dt>Creatives</dt><dd>{tiktok ? 'Added by you in TikTok Ads Manager' : c.config.creativeIds.length}</dd>
-          <dt>Currency</dt><dd>{cur} — your ad account must bill in {cur}, or publishing stops before creating anything</dd>
+          <dt>Currency</dt><dd>{cur}. Publishing needs an ad account billed in {cur}.</dd>
         </dl>
-        <ul className="checklist small">
-          <li><CheckCircle2 size={16} className="qa-ok" />{tiktok ? 'The campaign is created disabled with a total budget equal to this amount, then enabled. Its ad group stays disabled until you add an ad.' : 'Everything is created paused with a total budget equal to this amount; the campaign is switched on last. If any step fails, nothing is switched on.'}</li>
-          <li><CheckCircle2 size={16} className="qa-ok" />This authorization is valid for 24 hours and only for this exact configuration.</li>
-          <li><CheckCircle2 size={16} className="qa-ok" />Any change to the campaign removes this authorization. Raising the budget later needs a new one.</li>
-          <li><CheckCircle2 size={16} className="qa-ok" />The ad platform bills your ad account directly. CommerceForge never charges ad spend.</li>
+        <ul className="caveats">
+          <li>{tiktok ? 'The campaign is created disabled with a total budget equal to this amount, then enabled. Its ad group stays disabled until you add an ad.' : 'Objects are created paused with a total budget equal to this amount, and the campaign is switched on last. A failure leaves them paused for you to review.'}</li>
+          <li>This authorization is valid for 24 hours and only for this exact configuration.</li>
+          <li>Any change to the campaign removes this authorization. Raising the budget later needs a new one.</li>
+          <li>The ad platform bills your ad account directly. CommerceForge never charges ad spend.</li>
         </ul>
         <label className="check"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /><span>I authorize CommerceForge to {tiktok ? 'set up this campaign' : 'publish this campaign'} and spend up to <b>{money(c.maxSpendCents, cur)}</b> from my ad account.</span></label>
         {err && <Notice tone="error">{err}</Notice>}

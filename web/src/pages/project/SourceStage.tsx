@@ -70,7 +70,7 @@ export default function SourceStage({ project: p }: { project: any }) {
                           <span className="thumb">{o.offer.imageUrl && <img src={o.offer.imageUrl} alt="" />}</span>
                           <div className="stack" style={{ gap: 2, minWidth: 0 }}>
                             <span className="row" style={{ gap: 6 }}><span className="muted num small">#{i + 1}</span><b className="clamp2" style={{ maxWidth: 230 }}>{o.offer.title}</b></span>
-                            <span className="small muted row wrap" style={{ gap: 6 }}>{o.offer.supplierName ?? 'Supplier not named'}{o.offer.rating !== null && <span className="row" style={{ gap: 3 }}><Star size={12} aria-hidden />{o.offer.rating.toFixed(1)} ({num(o.offer.reviews)})</span>}{o.isSample && <SampleBadge />}
+                            <span className="small muted row wrap" style={{ gap: 6 }}>{o.offer.supplierName ?? 'Supplier not named'}{o.offer.rating !== null && <span className="row" style={{ gap: 3 }}><Star size={12} aria-hidden />{o.offer.rating.toFixed(1)} ({num(o.offer.reviews)})</span>}{o.isSample && !p.isSample && <SampleBadge />}
                               {o.link?.url && !o.isSample && <a href={o.link.url} target="_blank" rel="noreferrer noopener sponsored" className="row" style={{ gap: 2 }}>Open <ExternalLink size={12} /></a>}
                               {o.link?.affiliate && <Badge tone="outline" title={o.link.disclosure}>Affiliate link</Badge>}</span>
                           </div>

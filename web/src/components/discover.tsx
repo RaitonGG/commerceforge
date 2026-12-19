@@ -14,7 +14,7 @@ export interface Ad {
 
 const PLATFORM = { meta: 'Meta', tiktok: 'TikTok' } as Record<string, string>;
 
-export function AdCard({ ad, onOpen, selected, onToggle }: { ad: Ad; onOpen: () => void; selected?: boolean; onToggle?: () => void }) {
+export function AdCard({ ad, onOpen, selected, onToggle, hideSample }: { ad: Ad; onOpen: () => void; selected?: boolean; onToggle?: () => void; hideSample?: boolean }) {
   const m = ad.media[0];
   const vertical = m && m.height && m.width ? m.height > m.width : false;
   return (
@@ -22,7 +22,7 @@ export function AdCard({ ad, onOpen, selected, onToggle }: { ad: Ad; onOpen: () 
       <button onClick={onOpen} style={{ all: 'unset', cursor: 'pointer', display: 'block' }} aria-label={`Open ad by ${ad.advertiser ?? 'unknown advertiser'}`}>
         <div className="media ratio-45" style={{ borderRadius: 0 }} data-orientation={vertical ? 'vertical' : 'square'}>
           {m ? <img src={m.url} alt="" loading="lazy" /> : <div className="muted" style={{ display: 'grid', placeItems: 'center', height: '100%', padding: 16, textAlign: 'center' }}>Media not provided by this source</div>}
-          <div className="overlay">{ad.isSample && <SampleBadge />}<Badge>{PLATFORM[ad.platform] ?? ad.platform}</Badge></div>
+          <div className="overlay">{ad.isSample && !hideSample && <SampleBadge />}<Badge>{PLATFORM[ad.platform] ?? ad.platform}</Badge></div>
           <div className="overlay-r">{ad.format === 'video' && <Badge><Play size={10} aria-hidden />{ad.durationS ? `${ad.durationS}s` : 'Video'}</Badge>}</div>
         </div>
       </button>
