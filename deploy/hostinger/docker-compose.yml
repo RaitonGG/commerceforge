@@ -6,7 +6,7 @@
 # and put a reverse proxy with TLS in front (Hostinger's Docker catalog has Caddy and Traefik).
 services:
   commerceforge:
-    image: ghcr.io/REPLACE_WITH_GITHUB_OWNER/commerceforge:latest
+    image: ghcr.io/raitongg/commerceforge:latest
     restart: unless-stopped
     environment:
       PUBLIC_URL: ${PUBLIC_URL:-}

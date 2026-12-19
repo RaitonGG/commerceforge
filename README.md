@@ -80,14 +80,14 @@ The hosted service is being prepared. Watch or star this repository to hear when
 
 ## Self-host in one click
 
-[![Deploy on Hostinger](https://assets.hostinger.com/vps/deploy.svg)](https://www.hostinger.com/docker-hosting?compose_url=https://raw.githubusercontent.com/REPLACE_WITH_GITHUB_OWNER/commerceforge/main/deploy/hostinger/docker-compose.yml&REFERRALCODE=REPLACE_WITH_HOSTINGER_REFERRAL_CODE)
+[![Deploy on Hostinger](https://assets.hostinger.com/vps/deploy.svg)](https://www.hostinger.com/docker-hosting?compose_url=https://raw.githubusercontent.com/RaitonGG/commerceforge/main/deploy/hostinger/docker-compose.yml&REFERRALCODE=REPLACE_WITH_HOSTINGER_REFERRAL_CODE)
 
 The button opens Hostinger's Docker VPS checkout with CommerceForge already set up. Using it gives you **20% off** Hostinger, and the project earns a referral commission that pays for its development. Any VPS with 1 vCPU and 2 GB RAM is enough. When it is running, open `http://<your-server-ip>/` and create your account straight away: the first account becomes the administrator and sign-up closes behind it.
 
 ### Docker, anywhere
 
 ```bash
-git clone https://github.com/REPLACE_WITH_GITHUB_OWNER/commerceforge.git && cd commerceforge
+git clone https://github.com/RaitonGG/commerceforge.git && cd commerceforge
 cp .env.example .env   # set PUBLIC_URL; everything else is optional
 docker compose up -d
 ```

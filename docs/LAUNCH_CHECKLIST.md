@@ -4,10 +4,8 @@ These steps are yours: each one publishes something, signs you up for something 
 
 ## 1. Publish the repository
 
-1. Create a public GitHub repository named `commerceforge` and push `main`.
-2. Replace `REPLACE_WITH_GITHUB_OWNER` with your GitHub user or organization in:
-   - `README.md` (the Deploy on Hostinger button and the `git clone` line)
-   - `deploy/hostinger/docker-compose.yml` (the image name)
+1. Done 2026-12-19: public repository https://github.com/RaitonGG/commerceforge.
+2. Done: the README and `deploy/hostinger/docker-compose.yml` point at it and at `ghcr.io/raitongg/commerceforge`.
 3. The **Docker image** workflow (`.github/workflows/docker-image.yml`) runs the tests and publishes `ghcr.io/<owner>/commerceforge`. When it finishes for the first time, open GitHub → your profile → Packages → commerceforge → Package settings → **Change visibility → Public**. Hostinger cannot pull a private image.
 
 ## 2. Hostinger open-source partner program
