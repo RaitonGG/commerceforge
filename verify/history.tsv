@@ -30,3 +30,18 @@ ts	id	event	commit	hash	note	result
 2026-12-19T00:42:30Z	publish-failure-safety	mutate	7baa711	4452a1ef9db165e9	killed 6, survived 24, invalid 0. 30 planted of 2054 possible, seed 1. Report in verify/mutation/publish-failure-safety.txt	killed 6 of 30
 2026-12-19T00:51:23Z	tenancy-and-csrf	run	0d832cc	5d4fcd12f5bd0497	exit 0, 0.7 s	holds
 2026-12-19T00:51:24Z	tenancy-and-csrf	sync	0d832cc	5d4fcd12f5bd0497	projects.ts change only adds price/ROAS to the stage snapshot; scoping queries unchanged	holds
+2026-12-19T01:35:29Z	spend-gate-http	run	5d9e7bd	4c815611cf61c470	exit 0, 0.7 s	holds
+2026-12-19T01:35:30Z	tenancy-and-csrf	run	5d9e7bd	ba93b0cf4c5ddbcc	exit 0, 0.7 s	holds
+2026-12-19T01:35:31Z	publish-failure-safety	run	5d9e7bd	3ff61046a33288d6	exit 0, 0.6 s	holds
+2026-12-19T01:35:36Z	spend-gate-http	sync	5d9e7bd	4c815611cf61c470	Review rounds 1-5 changed launch.ts: stale basis now blocks authorize/publish/job, no-op PUT keeps basis, budget max 1e8, numbered draft names. All tighten the gate; flow.test gate cases plus new stale tests pass	holds
+2026-12-19T01:35:36Z	tenancy-and-csrf	sync	5d9e7bd	ba93b0cf4c5ddbcc	app.ts reads x-forwarded-host only with TRUST_PROXY, HEAD serves the shell; auth.ts adds per-client failed-sign-in limit and /api/account/delete scoped to req.auth user; member-add no longer reveals accounts. Cross-org 404 tests pass	holds
+2026-12-19T01:35:37Z	publish-failure-safety	sync	5d9e7bd	3ff61046a33288d6	launch.ts publish job now also fails permanently when the basis changed before sending; build.publish gained manualRetry false and refuses a re-push. needs_check flow and adapter tests pass	holds
+2026-12-19T01:35:37Z	spend-gate-http	run	5d9e7bd	4c815611cf61c470	exit 0, 0.7 s	holds
+2026-12-19T01:35:37Z	tenancy-and-csrf	run	5d9e7bd	ba93b0cf4c5ddbcc	exit 0, 0.7 s	holds
+2026-12-19T01:35:38Z	publish-failure-safety	run	5d9e7bd	3ff61046a33288d6	exit 0, 0.6 s	holds
+2026-12-19T01:37:47Z	spend-gate	run	5d9e7bd	670ccae64f3313e7	exit 0, 0.7 s	holds
+2026-12-19T01:37:48Z	spend-gate-http	run	5d9e7bd	4c815611cf61c470	exit 0, 0.8 s	holds
+2026-12-19T01:37:49Z	economics-exact	run	5d9e7bd	4863a48cf5fd778a	exit 0, 0.5 s	holds
+2026-12-19T01:37:50Z	tenancy-and-csrf	run	5d9e7bd	ba93b0cf4c5ddbcc	exit 0, 0.7 s	holds
+2026-12-19T01:37:50Z	provider-caps	run	5d9e7bd	1cf25e8623816e5d	exit 0, 0.4 s	holds
+2026-12-19T01:37:51Z	publish-failure-safety	run	5d9e7bd	3ff61046a33288d6	exit 0, 0.6 s	holds
