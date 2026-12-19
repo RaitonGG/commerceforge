@@ -58,7 +58,7 @@ export const DESCRIPTIONS: Record<string, string> = {
   'POST /api/projects': 'Create a project for one product. Body: {"name": "…", "market": "US", "currency": "USD"}.',
   'GET /api/projects/:id': 'One project: product, stages and their status, what is stale and what to do next.',
   'PATCH /api/projects/:id': 'Rename a project or change its market and currency. Body: {"name": "…"}.',
-  'DELETE /api/projects/:id': 'Delete a project. Refused while a campaign is live, publishing or paused.',
+  'DELETE /api/projects/:id': 'Delete a project for good. Body: {"confirm": "<the exact project name>"}. Refused while a campaign is live, publishing or paused.',
   'POST /api/projects/:id/archive': 'Archive a project (frees an active-product slot).',
   'POST /api/projects/:id/unarchive': 'Bring an archived project back.',
   'POST /api/projects/:id/duplicate': 'Copy a project with its product and drafts.',

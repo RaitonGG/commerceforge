@@ -172,3 +172,21 @@ describe('MCP endpoint', () => {
     expect((await member.post('/api/agent-tokens', { name: 'm', canSpend: false })).statusCode).toBe(200);
   });
 });
+
+describe('MCP calls the owner made while connecting real accounts', () => {
+  it('deletes a project with its confirmation body (DELETE carries a body)', async () => {
+    const tok = await newToken('delete check');
+    const p = await call(tok, 'post_projects', { body: { name: 'Throwaway', market: 'US', currency: 'USD' } });
+    expect(p.isError, p.text).toBe(false);
+    const wrong = await call(tok, 'delete_projects_by_id', { id: p.data.id, body: { confirm: 'nope' } });
+    expect(wrong.isError).toBe(true);
+    const ok = await call(tok, 'delete_projects_by_id', { id: p.data.id, body: { confirm: 'Throwaway' } });
+    expect(ok.isError, ok.text).toBe(false);
+  });
+
+  it('sets the AI provider with the body its description gives', async () => {
+    const tok = await newToken('ai settings check');
+    const r = await call(tok, 'put_settings_ai', { body: { defaultProvider: 'ollama', defaultModel: null, sendProjectData: true, features: {} } });
+    expect(r.isError, r.text).toBe(false);
+  });
+});

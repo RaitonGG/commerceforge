@@ -54,7 +54,8 @@ function inputSchema(t: RouteTool) {
   const props: Json = {};
   for (const p of t.params) props[p] = { type: 'string', description: `The ${p} in ${t.path}` };
   props.query = { type: 'object', description: 'Query string parameters.', additionalProperties: true };
-  if (t.method !== 'GET' && t.method !== 'DELETE') props.body = { type: 'object', description: 'JSON request body; see the tool description.', additionalProperties: true };
+  // DELETE takes a body too: deleting a project needs {"confirm": "<project name>"}.
+  if (t.method !== 'GET') props.body = { type: 'object', description: 'JSON request body; see the tool description.', additionalProperties: true };
   if (t.method === 'POST' && t.path === '/api/assets') {
     props.fileBase64 = { type: 'string', description: 'The file, base64 encoded. Sent as the request body instead of "body".' };
     props.contentType = { type: 'string', description: 'MIME type of the file, for example image/png or video/mp4.' };
@@ -83,7 +84,7 @@ async function callRoute(app: FastifyInstance, auth: string, t: RouteTool, args:
   if (typeof args.fileBase64 === 'string') {
     payload = Buffer.from(args.fileBase64, 'base64');
     headers['content-type'] = typeof args.contentType === 'string' ? args.contentType : 'application/octet-stream';
-  } else if (t.method !== 'GET' && t.method !== 'DELETE') {
+  } else if (t.method !== 'GET' && (t.method !== 'DELETE' || args.body !== undefined)) {
     payload = JSON.stringify(args.body ?? {});
     headers['content-type'] = 'application/json';
   }
