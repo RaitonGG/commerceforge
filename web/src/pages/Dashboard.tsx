@@ -38,7 +38,7 @@ export default function Dashboard() {
           <div className="grid c2" style={{ gap: 0 }}>
             <div className="card-body stack lg" style={{ padding: 32 }}>
               <span className="eyebrow">Guided sample</span>
-              <h2 style={{ font: 'var(--t-title-l)', margin: 0 }}>Walk a product from ad to campaign in ten minutes</h2>
+              <h2 style={{ font: 'var(--t-title-l)', margin: 0 }}>Walk a product from ad to campaign draft</h2>
               <p className="muted" style={{ margin: 0 }}>A separate project filled with fictional ads and suppliers. Every screen is labelled “Sample data”, and nothing in it can be published or spend money.</p>
               <div className="row wrap"><Button variant="filled" size="lg" icon={sample.isPending ? undefined : <FlaskConical size={18} />} loading={sample.isPending} onClick={() => sample.mutate()}>Open the sample project</Button><NewProjectButton variant="text" label="Skip, start my own" /></div>
             </div>

@@ -28,3 +28,5 @@ ts	id	event	commit	hash	note	result
 2026-12-19T00:42:23Z	tenancy-and-csrf	sync	7baa711	fd6ad1db5e3e1c32	Read polish-1 changes: publish re-validates with today and 24h expiry, lowering a budget lowers the cap, currency allowlist, partial-failure IDs kept, CPA no longer assumed; property wording still holds and the check passes	holds
 2026-12-19T00:42:23Z	provider-caps	sync	7baa711	1cf25e8623816e5d	Read polish-1 changes: publish re-validates with today and 24h expiry, lowering a budget lowers the cap, currency allowlist, partial-failure IDs kept, CPA no longer assumed; property wording still holds and the check passes	holds
 2026-12-19T00:42:30Z	publish-failure-safety	mutate	7baa711	4452a1ef9db165e9	killed 6, survived 24, invalid 0. 30 planted of 2054 possible, seed 1. Report in verify/mutation/publish-failure-safety.txt	killed 6 of 30
+2026-12-19T00:51:23Z	tenancy-and-csrf	run	0d832cc	5d4fcd12f5bd0497	exit 0, 0.7 s	holds
+2026-12-19T00:51:24Z	tenancy-and-csrf	sync	0d832cc	5d4fcd12f5bd0497	projects.ts change only adds price/ROAS to the stage snapshot; scoping queries unchanged	holds
