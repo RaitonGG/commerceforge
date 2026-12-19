@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="#pricing"><b>Hosted, from $20/month</b></a>
+  <a href="#pricing"><b>Hosted, from €20/month</b></a>
   &nbsp;·&nbsp;
   <a href="#self-host-in-one-click"><b>Self-host free</b></a>
   &nbsp;·&nbsp;
@@ -77,18 +77,19 @@ Every plan has every feature. Hosted plans differ in how many products you run a
 
 | | **Self-hosted** | **Starter** | **Growth** | **Scale** |
 |---|:---:|:---:|:---:|:---:|
-| Price | **Free** | **$20**/month | **$49**/month | **$99**/month |
+| Price | **Free** | **€20**/month | **€49**/month | **€99**/month |
 | Active products | Unlimited | 5 | **Unlimited** | **Unlimited** |
 | Team members | Unlimited | 2 | 5 | Unlimited |
 | Jobs running at once | Your server | 2 | 4 | 8 |
 | All five stages | ✓ | ✓ | ✓ | ✓ |
 | Video renders | Unlimited | Unlimited | Unlimited | Unlimited |
-| AI | Your own key or local model | Your own key or local model | Your own key or local model | Your own key or local model |
+| CommerceForge AI credits every month | — | €2 | €4.90 | €9.90 |
+| AI | Your own key or local model | CommerceForge AI, or your own key | CommerceForge AI, or your own key | CommerceForge AI, or your own key |
 | AI agents over MCP (ChatGPT, Claude…) | ✓ | ✓ | ✓ | ✓ |
 | Server and updates | You | Us | Us | Us |
 | | [Deploy on Hostinger →](#self-host-in-one-click) | [Get Starter →](#hosted) | [Get Growth →](#hosted) | [Get Scale →](#hosted) |
 
-Ad spend is billed by Meta or TikTok to your own ad account, and AI usage by your AI provider. CommerceForge never marks either up.
+Ad spend is billed by Meta or TikTok to your own ad account; CommerceForge never marks it up. Hosted plans include CommerceForge AI (Flash, Dropshipper and Retailer models, plus product images) with monthly credits worth 10% of the plan. Monthly credits refill each month and don't carry over. You can buy more at any time in Settings → AI credits; bought credits never expire. Or skip credits and use your own AI key.
 
 ### Hosted
 
@@ -103,7 +104,7 @@ The hosted service is opening soon. **Star and watch this repository** (Watch �
 | Server, HTTPS, updates | You | Us |
 | Features | All | All |
 | Your data | On your server | On ours, exportable any time |
-| Cost | Your server (from a few dollars a month) | $20–$99 a month |
+| Cost | Your server (from a few dollars a month) | €20–€99 a month |
 
 ## Self-host in one click
 
@@ -171,7 +172,7 @@ What each integration can and cannot do is listed in [docs/PROVIDERS.md](docs/PR
 
 **Can it spend my money by mistake?** Not without you. Every campaign needs your authorization of one exact maximum. Any change withdraws it, and an uncertain publish result locks the campaign until it is checked against the platform.
 
-**Do I need an AI subscription?** No. Built-in templates write complete stores and ad concepts. For better copy, add a Claude, ChatGPT or Gemini key, sign in with OpenRouter, or run a free local model with Ollama. You pay the AI provider directly, so there are no credits to run out of. Project data is sent to an AI provider only after you turn that on.
+**Do I need an AI subscription?** No. Built-in templates write complete stores and ad concepts. Hosted plans include CommerceForge AI credits every month. You can also add a Claude, ChatGPT or Gemini key, sign in with OpenRouter, or run a free local model with Ollama, and pay that provider directly. Project data is sent to an AI model only after you turn that on.
 
 **Why are video renders unlimited?** They run on the server you already pay for (or ours, on hosted plans), with no per-video fee from anyone.
 
@@ -209,22 +210,25 @@ Everything is in `.env` (see `.env.example`) and `config/plans.json`.
 | `AI_PRIVATE_HOSTS` | host:port pairs on a private network that local AI providers may call (default: Ollama on 11434). |
 | `ALLOW_LIVE_PUBLISH` | Lets a non-production server publish campaigns. Off by default; development and tests never publish. |
 | `ALLOW_LIVE_BILLING` | Lets Stripe use live keys. Off by default. |
-| `config/plans.json` | Hosted plans: price, active products, team members, jobs at once and an optional render cap. Nothing in the code hardcodes them. |
+| `config/plans.json` | Hosted plans in euros: price, active products, team members, jobs at once and an optional render cap. Monthly AI credits are 10% of the price. |
+| `GEMINI_API_KEY` | Turns on the built-in CommerceForge AI models and product images. Hosted: paid with credits. Self-hosted: you pay Google directly. |
+| `AI_EUR_PER_USD` | Euros per dollar used to price credits from Google's dollar prices. Default 1.0. |
 
 Provider keys (Meta, TikTok, AliExpress, Shopify, AI models) are added in the app under **Integrations**, per workspace. They are encrypted at rest and never sent to the browser.
 
 
 ## AI
 
-Without an AI provider, stores and ad concepts come from built-in templates: complete, editable, and nothing leaves your server. In Settings → AI models, sign in with OpenRouter, or add an Anthropic, OpenAI or Gemini key, a local Ollama or any OpenAI-compatible endpoint. Then turn on **Let AI write drafts with your project data** on the same page. Generated text is checked for risky claims (medical, guarantees, invented scarcity) before approval.
+Without an AI provider, stores and ad concepts come from built-in templates: complete, editable, and nothing leaves your server. Hosted plans include CommerceForge AI, paid with AI credits. In Settings → AI models you can also sign in with OpenRouter, or add an Anthropic, OpenAI or Gemini key, a local Ollama or any OpenAI-compatible endpoint. Then turn on **Let AI write drafts with your project data** on the same page. Generated text is checked for risky claims (medical, guarantees, invented scarcity) before approval.
 
 ## Referral commission
 
-AliExpress product links in CommerceForge carry the project's tracking ID, so the project earns a referral commission when you buy through them. It costs you nothing: prices are the same. On hosted plans AliExpress search works with no setup. Self-hosters connect their own AliExpress app key to search; the tracking ID is `ALIEXPRESS_PRODUCT_LINKS` in `.env`, and you're free to change it.
+CommerceForge earns a referral commission through some links in the app, at no extra cost to you: prices are the same.
 
-## Referral programs in the app
+- **AliExpress.** Product links carry the project's AliExpress tracking ID. On hosted plans AliExpress search works with no setup. Self-hosters add their own AliExpress search key under Integrations; the tracking ID is `ALIEXPRESS_TRACKING_ID` in `server/src/providers/suppliers/index.ts`.
+- **Shopify and Hostinger.** Sign-up links for a Shopify store or Hostinger hosting may be the project's referral links (`PROJECT_REFERRAL_LINKS` in `server/src/core/affiliate.ts`).
 
-Apart from the AliExpress tracking ID above, CommerceForge ships with every referral program **off** and no IDs. An instance administrator can add their own links (Hostinger, Shopify) and AliExpress affiliate parameters under Settings → Referral programs, or with the `AFFILIATE_*` variables. Links appear only in the listed places, always with a disclosure, and never change supplier ranking.
+Referral deals never change how suppliers are ranked. An instance administrator can replace the Shopify and Hostinger links under Settings → Referral programs.
 
 ## Documentation
 
@@ -234,6 +238,7 @@ Apart from the AliExpress tracking ID above, CommerceForge ships with every refe
 - [Providers: what works, what is unverified, what is not possible](docs/PROVIDERS.md) and the [research notes](docs/PROVIDER_RESEARCH.md)
 - [Decisions](docs/DECISIONS.md)
 - [Security](docs/SECURITY.md)
+- [Privacy notes for operators](docs/PRIVACY.md)
 - [Known blockers](docs/BLOCKERS.md)
 - [Test report](docs/TEST_REPORT.md)
 

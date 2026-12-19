@@ -75,7 +75,7 @@ The gateway (`https://api-sg.aliexpress.com/sync`) and the HMAC-SHA256 signing w
 2. Create a developer account at https://openservice.aliexpress.com and complete your profile (User ID → Profile). AliExpress approves it.
 3. In the App Console press **Create**, choose an affiliate app category, fill in the name, submit, then press **Apply Online**.
 4. In the app list: **Manage → Basic Information → View** shows the **App Key** and **App Secret**.
-5. In CommerceForge: Integrations → AliExpress → App key and App secret → Test connection. Product links carry the tracking ID from `ALIEXPRESS_PRODUCT_LINKS` in `.env`.
+5. In CommerceForge: Integrations → AliExpress → Search key (App Key) and Search secret (App Secret) → Test connection. Product links carry the tracking ID in `server/src/providers/suppliers/index.ts`.
 
 ## 6. Meta Marketing API with a sandbox ad account (verified)
 

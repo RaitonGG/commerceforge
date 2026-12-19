@@ -58,3 +58,9 @@ Some desktop apps let users "sign in with ChatGPT/Claude" by reusing the officia
 ## AliExpress only, with the project's tracking ID (2026-12-19)
 
 CJdropshipping is removed: it pays no commission, and each seller would need their own CJ account to place orders. AliExpress covers the same products. AliExpress product links carry the project's tracking ID from `ALIEXPRESS_PRODUCT_LINKS` (empty until the owner sets it; nothing is made up). Workspaces can't override it; self-hosters can change it in `.env`. It is disclosed in the README ("Referral commission") and next to each link in the app. Hosted servers can set `ALIEXPRESS_APP_KEY`/`ALIEXPRESS_APP_SECRET` so customers search with no setup; the secret never goes in the repo.
+
+## AI credits and CommerceForge AI (2026-12-19)
+
+Hosted plans are priced in euros (billed from Portugal) and include CommerceForge AI: three models named CommerceForge Flash, Dropshipper and Retailer (Google gemini-3.5-flash-lite, gemini-3.8-flash and gemini-4-neon, codes and prices checked on Google's pages that day) plus product images (gemini-nano-banana-2.1). Gemini 2.5 Flash is retired, and Google routes it to 3.5 Flash-Lite, so Flash uses that. Each plan gives 10% of its price as monthly credits; they refill on the 1st (UTC) and don't roll over. Credits bought through Stripe never expire and are spent after the monthly ones. Model cost is 80% of the credit spent. The app names no upstream model; docs/PRIVACY.md names Google as processor for the operator's privacy policy, because GDPR requires it. Self-hosted servers with a Gemini key get the models without metering. A prompt appears each time the balance reaches zero.
+
+The AliExpress tracking ID and the Shopify/Hostinger referral links moved from `.env` into the code (`ALIEXPRESS_TRACKING_ID`, `PROJECT_REFERRAL_LINKS`), per the owner. They stay empty until the owner's real IDs exist; none is made up.
