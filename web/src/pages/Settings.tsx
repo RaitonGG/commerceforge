@@ -374,7 +374,7 @@ function Affiliates() {
   if (q.isLoading) return <PageLoading />;
   return (
     <div className="stack lg">
-      <Notice tone="info" title="Your own referral links only.">CommerceForge ships with every program off and no IDs. Join a program yourself, then paste the link or ID it gives you. Each link appears only in the places listed, always with its disclosure.</Notice>
+      <Notice tone="info" title="Referral links">These start as CommerceForge’s own links: the project earns a small commission through them, which pays for its development. You can switch a program off, or replace its link with one you received yourself. Each link appears only in the places listed, always with its disclosure.</Notice>
       {list.map((p: any, i: number) => (
         <section key={p.id} className="card"><div className="card-head"><h3>{p.name}</h3><Switch checked={p.enabled} onChange={v => set(i, 'enabled', v)} label={`Enable ${p.name}`} /></div>
           <div className="card-body stack">

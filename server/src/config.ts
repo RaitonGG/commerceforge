@@ -54,7 +54,7 @@ export const SELF_HOSTED_PLAN: Plan = {
   id: 'self-hosted',
   name: 'Self-hosted',
   priceCents: 0,
-  currency: 'USD',
+  currency: 'EUR', // shown next to the euro hosted plans
   interval: 'month',
   activeProjects: null,
   teamMembers: null,

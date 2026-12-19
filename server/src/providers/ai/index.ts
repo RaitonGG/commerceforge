@@ -1,4 +1,5 @@
 import { commerceforgeAi } from './managed.js';
+import { geminiMaxTokens, readGeminiReply } from './geminiReply.js';
 import { classifyHttp, ProviderError, type AiProvider, type ProviderInfo, type ProviderContext, type AiRequest } from '../types.js';
 
 /**
@@ -141,11 +142,9 @@ export const gemini: AiProvider = {
     const data = await postJson(ctx, 'Gemini', `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'x-goog-api-key': key }, {
       systemInstruction: { parts: [{ text: req.system }] },
       contents: [{ role: 'user', parts: [{ text: req.prompt }] }],
-      generationConfig: { temperature: req.temperature ?? 0.7, maxOutputTokens: req.maxTokens ?? 4096, responseMimeType: 'application/json', responseJsonSchema: req.jsonSchema },
+      generationConfig: { temperature: req.temperature ?? 0.7, maxOutputTokens: geminiMaxTokens(req.maxTokens), responseMimeType: 'application/json', responseJsonSchema: req.jsonSchema },
     });
-    const text = data.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('');
-    if (!text) throw new ProviderError('provider_error', 'Gemini returned no content.', 'gemini', true);
-    return { text, inputTokens: data.usageMetadata?.promptTokenCount ?? null, outputTokens: data.usageMetadata?.candidatesTokenCount ?? null, model };
+    return { ...readGeminiReply(data, 'Gemini', 'gemini'), model };
   },
   async test(ctx) {
     const key = need(ctx, 'Gemini', 'apiKey');

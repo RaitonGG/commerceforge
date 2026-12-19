@@ -1,4 +1,5 @@
 import { classifyHttp, ProviderError, type AiProvider, type ProviderContext } from '../types.js';
+import { geminiMaxTokens, readGeminiReply } from './geminiReply.js';
 
 /**
  * CommerceForge AI: the built-in models of the hosted edition. They run on the
@@ -51,19 +52,18 @@ export const commerceforgeAi: AiProvider = {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: req.system }] },
           contents: [{ role: 'user', parts: [{ text: req.prompt }] }],
-          generationConfig: { temperature: req.temperature ?? 0.7, maxOutputTokens: req.maxTokens ?? 4096, responseMimeType: 'application/json', responseJsonSchema: req.jsonSchema },
+          generationConfig: { temperature: req.temperature ?? 0.7, maxOutputTokens: geminiMaxTokens(req.maxTokens), responseMimeType: 'application/json', responseJsonSchema: req.jsonSchema },
         }),
       });
     } catch (e) {
       const msg = (e as Error).message;
-      throw new ProviderError(/abort/i.test(msg) ? 'timeout' : 'network', `CommerceForge AI: ${/abort/i.test(msg) ? 'request timed out' : msg}`, 'commerceforge', true);
+      throw rebrand(new ProviderError(/abort/i.test(msg) ? 'timeout' : 'network', msg, 'commerceforge', true));
     }
     if (res.status !== 200) throw rebrand(classifyHttp('Gemini', res.status, res.text));
     let data: any;
     try { data = JSON.parse(res.text); } catch { throw new ProviderError('provider_error', 'CommerceForge AI returned an invalid answer.', 'commerceforge', true); }
-    const text = data.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('');
-    if (!text) throw new ProviderError('provider_error', 'CommerceForge AI returned no content. Try again.', 'commerceforge', true);
-    return { text, inputTokens: data.usageMetadata?.promptTokenCount ?? null, outputTokens: data.usageMetadata?.candidatesTokenCount ?? null, model: m.id };
+    const r = readGeminiReply(data, 'CommerceForge AI', 'commerceforge');
+    return { ...r, model: m.id };
   },
   async test(ctx) {
     if (!ctx.credentials?.apiKey) throw new ProviderError('missing_credentials', 'CommerceForge AI is not set up on this server.', 'commerceforge');
@@ -71,28 +71,55 @@ export const commerceforgeAi: AiProvider = {
   },
 };
 
+const MANAGED_ERROR: Partial<Record<string, string>> = {
+  rate_limited: 'CommerceForge AI is busy right now. Try again in a minute.',
+  timeout: 'CommerceForge AI took too long to answer. Try again.',
+  network: 'CommerceForge AI could not be reached. Try again in a moment.',
+  missing_credentials: 'CommerceForge AI is not set up on this server.',
+  invalid_credentials: 'CommerceForge AI is not set up correctly on this server.',
+  expired_credentials: 'CommerceForge AI is not set up correctly on this server.',
+  permission: 'CommerceForge AI is not set up correctly on this server.',
+};
+
 /** Provider errors name the upstream service; customers see CommerceForge AI instead. */
 function rebrand(e: unknown): unknown {
-  if (e instanceof ProviderError) return new ProviderError(e.kind, e.message.replace(/Gemini|Google/g, 'CommerceForge AI'), 'commerceforge', e.retryable);
+  // Google's own error text can name its models and hosts, so customers get a plain message instead.
+  // The original goes to the server log for the operator (Google's errors never echo the key).
+  if (e instanceof ProviderError) console.error(`[commerceforge-ai] ${e.kind}: ${e.message.slice(0, 500)}`);
+  if (e instanceof ProviderError) return new ProviderError(e.kind, MANAGED_ERROR[e.kind] ?? 'CommerceForge AI could not answer. Try again in a moment.', 'commerceforge', e.retryable, e.retryAfterS);
   return e;
 }
 
-/** One product image as PNG bytes, through Gemini's OpenAI-compatible images endpoint. */
+/**
+ * One product image, through generateContent with an image answer. (Google's
+ * OpenAI-compatible images endpoint answers 404 for this model: checked
+ * 2026-12-19.) The mime type is the one Google states for the image.
+ */
 export async function generateManagedImage(ctx: ProviderContext, prompt: string): Promise<{ bytes: Buffer; mime: string; costUsd: number }> {
   const key = ctx.credentials?.apiKey;
   if (!key) throw new ProviderError('missing_credentials', 'CommerceForge AI is not set up on this server.', 'commerceforge');
   let res;
   try {
-    res = await ctx.fetch('https://generativelanguage.googleapis.com/v1beta/openai/images/generations', {
-      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: MANAGED_IMAGE.google, prompt, n: 1, response_format: 'b64_json' }), timeoutMs: 120_000,
+    res = await ctx.fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MANAGED_IMAGE.google)}:generateContent`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, timeoutMs: 120_000,
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['IMAGE'] } }),
     });
   } catch (e) {
-    throw new ProviderError('network', `CommerceForge AI: ${(e as Error).message}`, 'commerceforge', true);
+    const msg = (e as Error).message;
+    throw rebrand(new ProviderError(/abort/i.test(msg) ? 'timeout' : 'network', msg, 'commerceforge', true));
   }
   if (res.status !== 200) throw rebrand(classifyHttp('Gemini', res.status, res.text));
-  let b64: string | undefined;
-  try { b64 = JSON.parse(res.text)?.data?.[0]?.b64_json; } catch { /* below */ }
-  if (!b64) throw new ProviderError('provider_error', 'CommerceForge AI returned no image. Try a different description.', 'commerceforge', true);
-  return { bytes: Buffer.from(b64, 'base64'), mime: 'image/png', costUsd: MANAGED_IMAGE.usdPerImage };
+  let img: { data?: string; mimeType?: string } | undefined;
+  let finish: string | undefined;
+  try {
+    const data = JSON.parse(res.text);
+    finish = data?.candidates?.[0]?.finishReason;
+    const parts: { inlineData?: { data?: string; mimeType?: string }; thought?: boolean }[] = data?.candidates?.[0]?.content?.parts ?? [];
+    img = parts.filter(p => !p.thought).map(p => p.inlineData).find(d => d?.data && /^image\//.test(d.mimeType ?? ''));
+  } catch { /* below */ }
+  if (!img?.data) {
+    const refused = finish && /SAFETY|PROHIBITED|IMAGE_SAFETY|BLOCK/i.test(finish);
+    throw new ProviderError('provider_error', refused ? 'CommerceForge AI declined this image. Describe it differently.' : 'CommerceForge AI returned no image. Try a different description.', 'commerceforge', !refused);
+  }
+  return { bytes: Buffer.from(img.data, 'base64'), mime: img.mimeType!, costUsd: MANAGED_IMAGE.usdPerImage };
 }

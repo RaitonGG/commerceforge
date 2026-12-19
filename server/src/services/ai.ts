@@ -85,7 +85,11 @@ export async function generateStructured<T>(ctx: AppCtx, o: { orgId: string; pro
       prompt = `${o.prompt}\n\nYour previous answer did not match the schema: ${lastErr}. Return a corrected answer.`;
     } catch (e) {
       if (e instanceof ProviderError) {
-        ctx.db.run('INSERT INTO ai_calls (org_id, project_id, feature, provider, model, prompt_version, ok, error, at) VALUES (?,?,?,?,?,?,0,?,?)', o.orgId, o.projectId, o.feature, target.provider, target.model, PROMPT_VERSION[o.feature], e.kind, started);
+        // A reply that was cut off or refused is still billed by Google: charge what it used.
+        const u = (e as ProviderError & { usage?: { inputTokens: number | null; outputTokens: number | null } }).usage;
+        const failedUsd = managed && u ? managedCostUsd(target.model, u.inputTokens, u.outputTokens) : null;
+        if (failedUsd) chargeUsage(ctx, o.orgId, failedUsd, `${o.feature} · ${target.model} · unfinished answer`);
+        ctx.db.run('INSERT INTO ai_calls (org_id, project_id, feature, provider, model, prompt_version, input_tokens, output_tokens, cost_microusd, ok, error, at) VALUES (?,?,?,?,?,?,?,?,?,0,?,?)', o.orgId, o.projectId, o.feature, target.provider, target.model, PROMPT_VERSION[o.feature], u?.inputTokens ?? null, u?.outputTokens ?? null, failedUsd === null ? null : Math.round(failedUsd * 1_000_000), e.kind, started);
         throw e;
       }
       lastErr = (e as Error).message;

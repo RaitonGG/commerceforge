@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AppCtx } from '../context.js';
 import { now } from '../db/db.js';
 import { orgPlan, usage, applySubscription, subscription } from '../services/billing.js';
-import { verifyStripeSignature, createCheckout, createPortal } from '../providers/billing/stripe.js';
+import { verifyStripeSignature, createCheckout, ensurePlanPrice, createPortal } from '../providers/billing/stripe.js';
 import { requireRole } from '../http/auth.js';
 import { HttpError } from '../http/errors.js';
 import { audit } from '../services/audit.js';
@@ -121,10 +121,13 @@ export function registerBillingRoutes(app: FastifyInstance, ctx: AppCtx) {
     if (!stripeKeyAllowed(key)) throw new HttpError(503, 'Billing is not configured on this server.');
     const { planId } = z.object({ planId: z.string() }).parse(req.body);
     const plan = ctx.cfg.plans.find(p => p.id === planId);
-    if (!plan?.stripePriceId) throw new HttpError(400, 'This plan has no Stripe price configured.');
+    if (!plan) throw new HttpError(404, 'Unknown plan.');
     try {
-      const s = await createCheckout({ credentials: null, fetch: ctx.fetch, now: ctx.now }, key!, {
-        priceId: plan.stripePriceId, orgId: org(req), planId, customerEmail: req.auth!.email,
+      const pctx = { credentials: null, fetch: ctx.fetch, now: ctx.now };
+      // A price ID set by hand in config/plans.json wins; otherwise the price is made in Stripe on first use.
+      const priceId = plan.stripePriceId || await ensurePlanPrice(pctx, key!, { id: plan.id, name: plan.name, priceCents: plan.priceCents, currency: plan.currency, interval: plan.interval === 'year' ? 'year' : 'month' });
+      const s = await createCheckout(pctx, key!, {
+        priceId, orgId: org(req), planId, customerEmail: req.auth!.email,
         successUrl: `${ctx.cfg.publicUrl}/billing?checkout=success`, cancelUrl: `${ctx.cfg.publicUrl}/billing?checkout=cancel`,
         customer: subscription(ctx, org(req))?.customer_ref ?? null,
       });

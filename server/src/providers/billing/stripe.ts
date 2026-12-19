@@ -33,6 +33,38 @@ async function stripePost(ctx: ProviderContext, secretKey: string, path: string,
   return JSON.parse(res.text);
 }
 
+async function stripeGet(ctx: ProviderContext, secretKey: string, path: string) {
+  const res = await ctx.fetch(`https://api.stripe.com/v1/${path}`, { method: 'GET', headers: { authorization: `Bearer ${secretKey}` } });
+  if (res.status !== 200) throw classifyHttp('Stripe', res.status, res.text);
+  return JSON.parse(res.text);
+}
+
+export interface PlanPriceSpec { id: string; name: string; priceCents: number; currency: string; interval: 'month' | 'year' }
+
+/** One lookup key per plan, price, currency and interval: changing a price in config/plans.json makes a new Stripe price. */
+export const planLookupKey = (p: PlanPriceSpec) => `commerceforge_${p.id}_${p.currency.toLowerCase()}_${p.priceCents}_${p.interval}`;
+
+/**
+ * The Stripe price for a plan, created on first use so the operator never
+ * copies price IDs by hand. Found again by its lookup key, so a restart or a
+ * second server reuses the same price. Works the same in test and live mode.
+ */
+export async function ensurePlanPrice(ctx: ProviderContext, secretKey: string, p: PlanPriceSpec): Promise<string> {
+  const key = planLookupKey(p);
+  const found = await stripeGet(ctx, secretKey, `prices?active=true&limit=1&lookup_keys[]=${encodeURIComponent(key)}`);
+  if (found?.data?.[0]?.id) return found.data[0].id as string;
+  const product = await stripePost(ctx, secretKey, 'products', {
+    name: `CommerceForge ${p.name}`, 'metadata[plan_id]': p.id, 'metadata[source]': 'commerceforge',
+  });
+  const price = await stripePost(ctx, secretKey, 'prices', {
+    product: product.id, currency: p.currency.toLowerCase(), unit_amount: String(p.priceCents),
+    'recurring[interval]': p.interval, lookup_key: key, 'metadata[plan_id]': p.id,
+    // Lookup keys are unique across archived prices too: take the key over instead of failing.
+    transfer_lookup_key: 'true',
+  });
+  return price.id as string;
+}
+
 export async function createCheckout(ctx: ProviderContext, secretKey: string, o: { priceId: string; orgId: string; planId: string; customerEmail: string; successUrl: string; cancelUrl: string; customer?: string | null }) {
   const params: Record<string, string> = {
     mode: 'subscription', 'line_items[0][price]': o.priceId, 'line_items[0][quantity]': '1',

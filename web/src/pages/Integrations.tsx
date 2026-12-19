@@ -29,7 +29,7 @@ export default function Integrations() {
                 <button key={c.info.id} onClick={() => setOpen(c)} className="card hover-card" style={{ all: 'unset', boxSizing: 'border-box', cursor: 'pointer', padding: 18, border: '1px solid var(--outline-variant)', borderRadius: 16, background: 'var(--surface-c-lowest)', display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div className="row between"><b>{c.info.name}</b><Status value={c.status} /></div>
                   <span className="small muted">{c.info.summary}</span>
-                  <div className="row wrap" style={{ gap: 6 }}><Badge tone={STATUS_INFO[c.info.status]?.tone}>{STATUS_INFO[c.info.status]?.label}</Badge>{c.lastError && <Badge tone="error">Last test failed</Badge>}<span className="grow" /><span className="row" style={{ gap: 4, color: 'var(--primary)', font: 'var(--t-label-l)' }}>{c.info.status === 'planned' || c.info.credentials.length === 0 ? 'Details' : c.status === 'connected' ? 'Manage' : 'Connect'}<ChevronRight size={16} aria-hidden /></span></div>
+                  <div className="row wrap" style={{ gap: 6 }}><Badge tone={STATUS_INFO[c.info.status]?.tone}>{STATUS_INFO[c.info.status]?.label}</Badge>{c.lastError && c.status !== 'waiting_on_provider' && <Badge tone="error">Last test failed</Badge>}<span className="grow" /><span className="row" style={{ gap: 4, color: 'var(--primary)', font: 'var(--t-label-l)' }}>{c.info.status === 'planned' || c.info.credentials.length === 0 ? 'Details' : c.status === 'connected' ? 'Manage' : 'Connect'}<ChevronRight size={16} aria-hidden /></span></div>
                 </button>
               ))}
             </div>

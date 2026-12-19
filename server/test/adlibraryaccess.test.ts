@@ -30,6 +30,12 @@ describe('Meta Ad Library access', () => {
 
     providers = (await c.get('/api/discover/providers')).data;
     expect(providers.find((p: any) => p.id === 'meta_ad_library').lastError).toMatch(/facebook\.com\/ID/);
+
+    // Waiting on Meta's identity review is shown as waiting, not as a broken connection.
+    const integ = (await c.get('/api/integrations')).data.connections;
+    expect(integ.find((x: any) => x.info.id === 'meta_ad_library').status).toBe('waiting_on_provider');
+    const dash = (await c.get('/api/dashboard')).data;
+    expect(dash.connections.find((x: any) => x.provider === 'meta_ad_library').status).toBe('waiting_on_provider');
     await t.close();
   });
 });

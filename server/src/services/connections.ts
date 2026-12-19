@@ -107,19 +107,33 @@ export function recordResult(ctx: AppCtx, orgId: string, provider: string, ok: b
 }
 
 /** Connections as the UI sees them: never the secret values, only masks. */
+/**
+ * A connection whose last error is a provider review the user already started
+ * (Meta's identity check) is waiting, not broken: it needs no action here.
+ */
+export function shownStatus(status: string, lastError: string | null): string {
+  return status === 'error' && lastError && /facebook\.com\/ID/i.test(lastError) ? 'waiting_on_provider' : status;
+}
+
 export function listConnections(ctx: AppCtx, orgId: string) {
   const rows = ctx.db.all<ConnectionRow>('SELECT * FROM connections WHERE org_id = ?', orgId);
   return allProviderInfo().filter(i => (ctx.cfg.sampleMode || i.id !== 'sample') && (i.id !== 'commerceforge' || serverProvided(ctx, i.id))).map(i => {
     let info = i;
     const row = rows.find(r => r.provider === info.id);
     const creds = row ? credentials(ctx, orgId, info.id) ?? {} : {};
+    if (info.id === 'image_generation') {
+      // Product photos come from the built-in AI, which only the hosted edition has.
+      info = serverProvided(ctx, 'commerceforge')
+        ? { ...info, status: 'implemented', summary: 'Generate product photos from a description in the Asset library. Uses AI credits.', unsupported: [], costs: 'Uses AI credits.' }
+        : { ...info, summary: 'Product photos from a description, in the hosted edition. On your own server, upload images you have rights to.' };
+    }
     if (serverProvided(ctx, info.id)) {
       // Hosted: nothing to set up, so no fields, steps or key links.
       info = { ...info, credentials: [], getKeys: undefined, summary: `${info.summary} Provided by this server: nothing to connect.` };
     }
     return {
       info,
-      status: info.status === 'sample' || info.id === 'browser_composer' || serverProvided(ctx, info.id) ? 'built_in' : info.status === 'planned' ? 'planned' : row?.status ?? 'not_connected',
+      status: info.status === 'sample' || info.id === 'browser_composer' || serverProvided(ctx, info.id) || (info.id === 'image_generation' && info.status === 'implemented') ? 'built_in' : info.status === 'planned' ? 'planned' : row ? shownStatus(row.status, row.last_error) : 'not_connected',
       lastOkAt: row?.last_ok_at ?? null,
       lastError: row?.last_error ?? null,
       fields: Object.fromEntries(info.credentials.map(c => [c.key, creds[c.key] ? (c.secret ? mask(creds[c.key]) : creds[c.key]) : ''])),

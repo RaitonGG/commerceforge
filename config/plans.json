@@ -1,5 +1,5 @@
 {
-  "_comment": "Hosted plans, priced in euros (CommerceForge is billed from Portugal). Edit freely. null = unlimited. Each plan includes 10% of its price as monthly AI credits for the built-in CommerceForge AI (refilled every month, no rollover); customers can also buy credits that never expire, or use their own AI keys. monthlyAiCredits is an old per-call cap and stays null. stripePriceId comes from your Stripe dashboard (test mode first).",
+  "_comment": "Hosted plans, priced in euros (CommerceForge is billed from Portugal). Edit freely. null = unlimited. Each plan includes 10% of its price as monthly AI credits for the built-in CommerceForge AI (refilled every month, no rollover); customers can also buy credits that never expire, or use their own AI keys. monthlyAiCredits is an old per-call cap and stays null. Stripe products and prices are created on the first checkout of each plan; set stripePriceId only to use a price you made yourself.",
   "plans": [
     {
       "id": "starter",

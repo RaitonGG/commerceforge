@@ -29,7 +29,7 @@ https://help.shopify.com/en/affiliates/about (applications are reviewed). It pay
 ## 4. Hosted service
 
 1. Choose a domain and a host, and deploy with `COMMERCEFORGE_MODE=hosted` and `ALLOW_SIGNUP=true`.
-2. Create the three Stripe prices (test mode first) and put their IDs in `config/plans.json`.
+2. Nothing to create by hand: the first checkout of each plan makes its product and price in Stripe (found again by lookup key `commerceforge_<plan>_eur_<cents>_month`). Changing a price in `config/plans.json` makes a new Stripe price; a `stripePriceId` set there still wins.
 3. Replace the **Hosted** paragraph in `README.md` with the sign-up link, and point the four pricing buttons there.
 4. Before charging anyone: terms of service, a privacy policy, a support address, and a live-key test with your own card.
 

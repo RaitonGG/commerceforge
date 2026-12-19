@@ -142,6 +142,17 @@ describe('credit balances (hosted)', () => {
     await t.close();
   });
 
+  it('charges the thinking Google billed even when the answer was cut off', async () => {
+    const now = { d: new Date('2026-12-15T00:00:00Z') };
+    const fetch: FetchImpl = async () => ({ status: 200, headers: {}, text: JSON.stringify({ candidates: [{ content: { parts: [{ text: '' }] }, finishReason: 'MAX_TOKENS' }], usageMetadata: { promptTokenCount: 0, thoughtsTokenCount: 100_000 } }) } as any);
+    const { t, c, orgId } = await hostedOrg(now, fetch);
+    await c.put('/api/settings/ai', { defaultProvider: 'commerceforge', defaultModel: 'commerceforge-retailer', sendProjectData: true });
+    await expect(generateStructured(t.ctx, { orgId, projectId: null, feature: 'store', schema: z.object({ ok: z.boolean() }), schemaName: 'x', prompt: 'p' })).rejects.toThrow(/ran out of room/);
+    // 100k thinking tokens at $15 per million = $1.50, at 80% → €1.875 of credit.
+    expect(balance(t.ctx, orgId).monthlyMicro).toBe(2 * MICRO - 1_875_000);
+    await t.close();
+  });
+
   it('self-hosted servers never meter credits or offer the built-in AI', async () => {
     const t = await makeApp({ cfg: { managedAi: { geminiKey: 'k', eurPerUsd: 1 } } });
     const c = new Client(t.app); await c.signup();

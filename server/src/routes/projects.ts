@@ -4,6 +4,7 @@ import type { AppCtx } from '../context.js';
 import { now, json } from '../db/db.js';
 import { createProject, exportProject, getProject, projectView, product, touch, type ProjectRow } from '../services/projects.js';
 import { activity } from '../services/audit.js';
+import { shownStatus } from '../services/connections.js';
 import { checkProjectAllowance, orgPlan, usage } from '../services/billing.js';
 import { HttpError } from '../http/errors.js';
 import { getGroup, groupAdIds, adView, getAd, type AdRow } from '../services/discover.js';
@@ -168,7 +169,7 @@ export function registerProjectRoutes(app: FastifyInstance, ctx: AppCtx) {
     const recent = ctx.db.all<{ action: string; detail: string; at: string; project_id: string | null; pname: string | null; uname: string | null }>(
       'SELECT a.action, a.detail, a.at, a.project_id, p.name pname, u.name uname FROM activity a LEFT JOIN projects p ON p.id = a.project_id LEFT JOIN users u ON u.id = a.user_id WHERE a.org_id = ? ORDER BY a.id DESC LIMIT 12', o);
     const pending = projects.flatMap(p => p.stages.filter(s => s.status === 'review' || s.stale.length).map(s => ({ projectId: p.id, projectName: p.name, stage: s.id, label: s.label, summary: s.stale[0] ?? s.summary, isSample: p.isSample })));
-    const connections = ctx.db.all<{ provider: string; status: string; last_ok_at: string | null; last_error: string | null }>('SELECT provider, status, last_ok_at, last_error FROM connections WHERE org_id = ?', o);
+    const connections = ctx.db.all<{ provider: string; status: string; last_ok_at: string | null; last_error: string | null }>('SELECT provider, status, last_ok_at, last_error FROM connections WHERE org_id = ?', o).map(c => ({ ...c, status: shownStatus(c.status, c.last_error) }));
     const jobs = ctx.db.all<{ id: string; kind: string; status: string; progress: string | null; project_id: string | null; created_at: string; error: string | null }>(`SELECT id, kind, status, progress, project_id, created_at, error FROM jobs WHERE org_id = ? ORDER BY created_at DESC LIMIT 8`, o);
     const { plan, status } = orgPlan(ctx, o);
     return { projects, recent: recent.map(r => ({ ...r, detail: json(r.detail, {}) })), pending, connections, jobs, plan: { id: plan.id, name: plan.name, activeProjects: plan.activeProjects, status }, usage: usage(ctx, o), mode: ctx.cfg.mode };

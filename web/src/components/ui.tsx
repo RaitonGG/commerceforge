@@ -23,11 +23,11 @@ export const SampleBadge = () => <Badge tone="sample" title="Fictional demo data
 const STATUS_TONE: Record<string, 'primary' | 'success' | 'warning' | 'error' | 'info' | 'outline' | undefined> = {
   completed: 'success', approved: 'success', published: 'success', succeeded: 'success', connected: 'success', configured: 'info', active: 'success',
   review: 'primary', ready: 'info', authorized: 'primary', processing: 'info', running: 'info', queued: 'outline', publishing: 'info',
-  needs_input: 'warning', incomplete: 'warning', paused: 'warning', stale: 'warning',
+  needs_input: 'warning', incomplete: 'warning', waiting_on_provider: 'warning', paused: 'warning', stale: 'warning',
   failed: 'error', blocked: 'error', error: 'error', rejected: 'error', cancelled: 'outline',
   draft: 'outline', not_started: 'outline', not_connected: 'outline', planned: 'outline', built_in: 'info', archived: 'outline',
 };
-const STATUS_LABEL: Record<string, string> = { not_started: 'Not started', needs_input: 'Needs input', not_connected: 'Not connected', built_in: 'Built in', implemented_unverified: 'Unverified' };
+const STATUS_LABEL: Record<string, string> = { not_started: 'Not started', needs_input: 'Needs input', not_connected: 'Not connected', built_in: 'Built in', implemented_unverified: 'Unverified', waiting_on_provider: 'Waiting on approval' };
 export function Status({ value }: { value: string }) {
   return <Badge tone={STATUS_TONE[value]}>{STATUS_LABEL[value] ?? value.charAt(0).toUpperCase() + value.slice(1).replace(/_/g, ' ')}</Badge>;
 }
