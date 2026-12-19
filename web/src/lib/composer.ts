@@ -157,11 +157,17 @@ export function drawFrame(ctx: CanvasRenderingContext2D, c: CreativeLike, brand:
   ctx.fillStyle = pal.primary; ctx.fillRect(0, H - unit * 0.8, W * Math.min(1, t / total), unit * 0.8);
 }
 
+/** MP4 (H.264) first: ad platforms and editors take it everywhere. WebM only when the browser cannot record MP4. */
+const MIME_PREFERENCE = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+export function recordingMime(): string | null {
+  if (typeof MediaRecorder === 'undefined') return null;
+  return MIME_PREFERENCE.find(t => MediaRecorder.isTypeSupported(t)) ?? null;
+}
 export function supportsRecording() {
-  return typeof MediaRecorder !== 'undefined' && typeof HTMLCanvasElement.prototype.captureStream === 'function' && ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].some(t => MediaRecorder.isTypeSupported(t));
+  return typeof HTMLCanvasElement !== 'undefined' && typeof HTMLCanvasElement.prototype.captureStream === 'function' && recordingMime() !== null;
 }
 
-/** Record the creative to a WebM blob in real time. */
+/** Record the creative to an MP4 (or, where MP4 recording is missing, WebM) blob in real time. */
 export async function render(c: CreativeLike, brand: BrandLike | null, aspect: string, onProgress: (p: number) => void, signal?: AbortSignal): Promise<Blob> {
   const [W, H] = SIZES[aspect] ?? SIZES['9:16'];
   const canvas = document.createElement('canvas');
@@ -169,12 +175,13 @@ export async function render(c: CreativeLike, brand: BrandLike | null, aspect: s
   const ctx = canvas.getContext('2d')!;
   const images = await preload(c);
   const total = totalDuration(c);
-  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t))!;
+  const mime = recordingMime()!;
+  const container = mime.startsWith('video/mp4') ? 'video/mp4' : 'video/webm';
   const stream = canvas.captureStream(30);
   const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_000_000 });
   const chunks: Blob[] = [];
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-  const done = new Promise<Blob>((resolve, reject) => { rec.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' })); rec.onerror = e => reject(e); });
+  const done = new Promise<Blob>((resolve, reject) => { rec.onstop = () => resolve(new Blob(chunks, { type: container })); rec.onerror = e => reject(e); });
   drawFrame(ctx, c, brand, images, 0);
   rec.start(250);
   const start = performance.now();

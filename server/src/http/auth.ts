@@ -5,6 +5,8 @@ import { now, uid, json } from '../db/db.js';
 import { hashPassword, verifyPassword, token, sha256 } from '../security.js';
 import { audit } from '../services/audit.js';
 import { HttpError } from './errors.js';
+import { rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 export type Role = 'owner' | 'admin' | 'member';
 export interface AuthInfo { userId: string; orgId: string; role: Role; email: string; name: string; isInstanceAdmin: boolean; csrf: string; }
@@ -131,6 +133,35 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppCtx) {
     if (!ctx.db.get('SELECT 1 FROM memberships WHERE user_id = ? AND org_id = ?', req.auth.userId, orgId)) throw new HttpError(404, 'Workspace not found.');
     ctx.db.run('UPDATE sessions SET org_id = ? WHERE id_hash = ?', orgId, sha256(req.cookies[COOKIE]!));
     return { ok: true };
+  });
+
+  /**
+   * Delete my account. Workspaces where I am the only member are deleted with all their
+   * projects, files and stored credentials. Refused while any of those workspaces has a
+   * campaign that may be running on an ad platform, or when I own a workspace others share.
+   */
+  app.post('/api/account/delete', async (req, reply) => {
+    if (!req.auth) throw new HttpError(401, 'Sign in to continue.');
+    const { password, confirm } = z.object({ password: z.string(), confirm: z.literal('DELETE') }).parse(req.body);
+    const userId = req.auth.userId;
+    const u = ctx.db.get<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = ?', userId)!;
+    if (!(await verifyPassword(password, u.password_hash))) throw new HttpError(400, 'Your password is incorrect.');
+    const orgs = ctx.db.all<{ org_id: string; role: string; members: number }>(`SELECT m.org_id, m.role, (SELECT COUNT(*) FROM memberships x WHERE x.org_id = m.org_id) members FROM memberships m WHERE m.user_id = ?`, userId);
+    const shared = orgs.filter(o => o.members > 1 && o.role === 'owner');
+    if (shared.length) throw new HttpError(409, 'You own a workspace other people use. Make someone else the owner in Settings, Members, then delete your account.', 'owner_of_shared');
+    const solo = orgs.filter(o => o.members === 1).map(o => o.org_id);
+    for (const o of solo) {
+      const live = ctx.db.get<{ n: number }>(`SELECT COUNT(*) n FROM campaigns WHERE org_id = ? AND json_extract(state, '$.status') IN ('published','publishing','paused')`, o)!.n;
+      if (live) throw new HttpError(409, 'A campaign in your workspace may still exist on an ad platform. Stop and delete it there and in CommerceForge first.', 'live_campaign');
+    }
+    ctx.db.tx(() => {
+      for (const o of solo) ctx.db.run('DELETE FROM orgs WHERE id = ?', o);
+      ctx.db.run('DELETE FROM users WHERE id = ?', userId);
+    });
+    for (const o of solo) { try { rmSync(resolve(ctx.cfg.dataDir, 'assets', o), { recursive: true, force: true }); } catch { /* already gone */ } }
+    audit(ctx, { action: 'account.deleted', target: userId, meta: { workspacesDeleted: solo.length }, ip: req.ip });
+    reply.clearCookie(COOKIE, { path: '/' });
+    return { ok: true, workspacesDeleted: solo.length };
   });
 
   app.post('/api/auth/password', async (req) => {

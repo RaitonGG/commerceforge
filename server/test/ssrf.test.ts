@@ -24,3 +24,12 @@ describe('outbound requests cannot reach the server’s own network', () => {
     expect(privateHostAllowed(ctxWith([]), 'http://localhost:11434/v1')).toBe(false);
   });
 });
+
+import { checkClaims } from '../src/generators/claims.js';
+describe('no invented testimonials', () => {
+  it('first-person experience is blocked by the claims check', () => {
+    for (const t of ['I tried the neck fan for a week', 'Okay, honest first impressions', 'The small thing that changed my mornings', "I've been using it daily"])
+      expect(checkClaims(t).some(f => f.rule === 'personal_experience'), t).toBe(true);
+    expect(checkClaims('What comes in the box').length).toBe(0);
+  });
+});

@@ -22,7 +22,7 @@ Every generator has a deterministic template path, so the product works with no 
 
 ## Video in the browser
 
-The built-in composer renders WebM with Canvas + MediaRecorder. No server-side ffmpeg, no paid video API, no upload of user media to third parties. Trade-off: rendering runs in real time and needs the tab visible; WebM is accepted by Meta and TikTok uploads but some tools prefer MP4.
+The built-in composer records with Canvas + MediaRecorder: MP4 (H.264) where the browser can record it (recent Chrome, Edge and Safari), WebM otherwise. No server-side ffmpeg, no paid video API, no upload of user media to third parties. Trade-offs: rendering runs in real time and needs the tab visible; browser recordings have no seek index, so some players show no duration (a WebM recording reports "Duration N/A" in ffprobe). Whether Meta and TikTok accept these files has not been tested with a real upload; if one is refused, re-encode it with ffmpeg (`ffmpeg -i in.webm -c:v libx264 -pix_fmt yuv420p out.mp4`).
 
 ## No exchange rates
 

@@ -21,3 +21,19 @@ describe('sign-in limits', () => {
     expect((await back.req('POST', '/api/auth/signin', { email, password: 'correct horse battery' }, { 'x-forwarded-for': '198.51.100.4' })).statusCode).toBe(200);
   });
 });
+
+describe('account deletion', () => {
+  it('needs the password and DELETE, removes the solo workspace and its projects, and ends the session', async () => {
+    const t = await makeApp();
+    const a = new Client(t.app);
+    const email = await a.signup();
+    const p = (await a.post('/api/projects', { name: 'Mine', market: 'US', currency: 'USD' })).data;
+    expect((await a.post('/api/account/delete', { password: 'wrong password!!', confirm: 'DELETE' })).statusCode).toBe(400);
+    expect((await a.post('/api/account/delete', { password: 'correct horse battery', confirm: 'delete' })).statusCode).toBe(400);
+    const r = await a.post('/api/account/delete', { password: 'correct horse battery', confirm: 'DELETE' });
+    expect(r.statusCode).toBe(200);
+    expect(t.ctx.db.get('SELECT 1 FROM users WHERE email = ?', email)).toBeUndefined();
+    if (p?.id) expect(t.ctx.db.get('SELECT 1 FROM projects WHERE id = ?', p.id)).toBeUndefined();
+    expect((await a.get('/api/projects')).statusCode).toBe(401);
+  });
+});

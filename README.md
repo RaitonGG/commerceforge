@@ -54,7 +54,7 @@ npm install
 npm run dev        # API on :8787, web app on :5173
 npm test           # server tests
 npm run typecheck
-npm run build && npm start   # production build on :8787
+npm run build && NODE_ENV=production npm start   # production build on :8787 (live publishing needs NODE_ENV=production)
 ```
 
 ## Configuration

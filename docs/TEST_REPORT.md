@@ -6,7 +6,7 @@ Date: 2026-12-19. Everything below was run on the owner's machine (macOS, Node 2
 
 | Check | Result |
 |---|---|
-| `npx vitest run` | 7 files, 57 tests pass |
+| `npx vitest run` | 7 files, 59 tests pass |
 | `npx tsc -p server/tsconfig.json --noEmit` | clean |
 | `npx tsc -p web/tsconfig.json --noEmit` | clean |
 | `npm run build` then `node server/dist/index.js` (NODE_ENV=production) | boots, `/api/health` ok, app served, key file created with mode 0600 |

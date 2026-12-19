@@ -14,6 +14,7 @@ const RULES: { rule: string; severity: 'block' | 'warn'; re: RegExp; advice: str
   { rule: 'superlative', severity: 'warn', re: /\b(#1|number one|best[- ]selling|world'?s (best|first)|the best\b|most (powerful|advanced)|unbeatable)\b/i, advice: 'Superlatives need evidence. Prefer a concrete, checkable fact.' },
   { rule: 'comparison', severity: 'warn', re: /\b\d{1,3}% (quieter|faster|stronger|better|longer|more)\b/i, advice: 'Comparative numbers need a documented test.' },
   { rule: 'testimonial', severity: 'block', re: /(★{3,}|\b\d(\.\d)? stars?\b|\b(rated|reviewed) by \d|“[^”]{10,}” ?[-—] ?[A-Z][a-z]+)/, advice: 'Do not invent ratings, reviews or customer quotes.' },
+  { rule: 'personal_experience', severity: 'block', re: /\b(I('ve| have)? (tried|used|been using|tested)|honest (first )?(impressions|review)|changed my (life|mornings|evenings|routine)|since (this|it) arrived|my (evenings|mornings) since|game[- ]changer for me)\b/i, advice: 'First-person experience reads as a testimonial. Use it only if a real person who used the product says it on camera with their consent; otherwise describe the product.' },
   { rule: 'free_shipping', severity: 'warn', re: /\bfree (shipping|delivery)\b/i, advice: 'Only claim free shipping if your store settings offer it.' },
 ];
 

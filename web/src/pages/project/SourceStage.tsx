@@ -132,13 +132,14 @@ function EconomicsPanel({ p, data, onSaved }: { p: any; data: any; onSaved: () =
   const set = (k: string) => (v: number | null) => setInputs(x => ({ ...x!, [k]: v, confirmed: { ...(x!.confirmed ?? {}), [k]: true } }));
   const dirty = JSON.stringify(inputs) !== JSON.stringify(saved);
   const est = (k: string) => !inputs.confirmed?.[k];
-  const tag = (k: string) => <Prov m={{ provenance: inputs[k] === null ? 'unavailable' : est(k) ? 'estimated' : 'provider', source: est(k) ? undefined : k === 'productCostCents' || k === 'shippingCents' ? 'Supplier listing or your input' : 'Your input', method: est(k) ? 'Default assumption — edit to confirm' : undefined }} />;
+  const tag = (k: string) => <Prov m={{ provenance: inputs[k] === null ? 'unavailable' : est(k) ? 'estimated' : 'provider', source: est(k) ? undefined : k === 'productCostCents' || k === 'shippingCents' ? 'Supplier listing or your input' : 'Your input', method: est(k) ? 'Default assumption — edit to confirm' : undefined }} label={!est(k) && inputs[k] !== null ? 'Your input' : undefined} />;
   return (
     <section className="card" style={{ position: 'sticky', top: 16 }}>
       <div className="card-head"><h3>Unit economics</h3>{data?.economics?.stale && <Badge tone="warning">Supplier changed</Badge>}</div>
       <div className="card-body stack lg">
         <div className="grid c2 keep2" style={{ gap: 12 }}>
-          <BigNumber label="Break-even ROAS" value={r?.breakEvenRoas === null || r?.breakEvenRoas === undefined ? null : `${r.breakEvenRoas.toFixed(2)}×`} hint="Price ÷ contribution per order" />
+          {est('priceCents') && inputs.priceCents !== null && <div className="notice warning small" style={{ gridColumn: '1 / -1' }}>These results use a suggested selling price ({money(inputs.priceCents, cur)}, about 3× landed cost) and assumed fees. Enter your own price to make them yours.</div>}
+          <BigNumber label={est('priceCents') ? 'Break-even ROAS (assumed price)' : 'Break-even ROAS'} value={r?.breakEvenRoas === null || r?.breakEvenRoas === undefined ? null : `${r.breakEvenRoas.toFixed(2)}×`} hint="Price ÷ contribution per order" />
           <BigNumber label="Break-even CPA" value={r?.breakEvenCpaCents === null || r?.breakEvenCpaCents === undefined ? null : money(r.breakEvenCpaCents, cur)} hint="Most you can pay per sale" />
           <BigNumber label="Contribution" value={r?.contributionCents === null || r?.contributionCents === undefined ? null : money(r.contributionCents, cur)} hint={r?.contributionMarginBps !== null && r?.contributionMarginBps !== undefined ? `${pctBps(r.contributionMarginBps)} margin before ads` : 'Before advertising'} negative={(r?.contributionCents ?? 0) < 0} />
           <BigNumber label="After ads (estimate)" value={r?.afterAdsCents === null || r?.afterAdsCents === undefined ? null : money(r.afterAdsCents, cur)} hint="Uses the assumed CPA below" negative={(r?.afterAdsCents ?? 0) < 0} />

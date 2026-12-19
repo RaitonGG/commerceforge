@@ -35,9 +35,9 @@ export function Status({ value }: { value: string }) {
 /* ---------- Metric with provenance ---------- */
 export interface MetricV { value: any; provenance: 'provider' | 'observed' | 'estimated' | 'derived' | 'unavailable'; source?: string; asOf?: string; method?: string; note?: string; }
 const PROV_LABEL = { provider: 'Provider', observed: 'Observed', estimated: 'Estimate', derived: 'Calculated', unavailable: 'Unavailable' } as const;
-export function Prov({ m }: { m: Pick<MetricV, 'provenance' | 'source' | 'asOf' | 'method' | 'note'> }) {
-  const tip = [PROV_LABEL[m.provenance], m.source, m.method && `Method: ${m.method}`, m.asOf && `As of ${new Date(m.asOf).toLocaleString()}`, m.note].filter(Boolean).join(' · ');
-  return <span className={`prov ${m.provenance}`} title={tip}><i aria-hidden />{PROV_LABEL[m.provenance]}<span className="sr-only">: {tip}</span></span>;
+export function Prov({ m, label }: { m: Pick<MetricV, 'provenance' | 'source' | 'asOf' | 'method' | 'note'>; label?: string }) {
+  const tip = [label ?? PROV_LABEL[m.provenance], m.source, m.method && `Method: ${m.method}`, m.asOf && `As of ${new Date(m.asOf).toLocaleString()}`, m.note].filter(Boolean).join(' · ');
+  return <span className={`prov ${m.provenance}`} title={tip}><i aria-hidden />{label ?? PROV_LABEL[m.provenance]}<span className="sr-only">: {tip}</span></span>;
 }
 export function formatMetric(m: MetricV | undefined, kind: 'count' | 'money' | 'pct' | 'ratio' | 'range' = 'count', currency = 'USD') {
   if (!m || m.value === null || m.value === undefined) return null;
@@ -108,7 +108,7 @@ export function MoneyInput({ label, value, onChange, currency = 'USD', hint, dis
   useEffect(() => { if (value !== last.current) { setText(value === null ? '' : (value / 100).toFixed(2)); last.current = value; } }, [value]);
   const symbol = new Intl.NumberFormat(undefined, { style: 'currency', currency }).formatToParts(0).find(p => p.type === 'currency')?.value ?? '';
   return <TextField label={label} hint={hint} inputMode="decimal" pre={symbol.length <= 2 ? symbol : undefined} value={text} disabled={disabled} placeholder="Needs input"
-    onChange={e => setText(e.target.value)}
+    onChange={e => { setText(e.target.value); const t = e.target.value.trim(); if (/^\d+([.,]\d{0,2})?$/.test(t)) { const v = Math.round(Number(t.replace(',', '.')) * 100); last.current = v; onChange(v); } }}
     onBlur={() => { const t = text.trim(); const v = t === '' ? null : Math.round(Number(t.replace(',', '.')) * 100); if (v !== null && (!Number.isFinite(v) || v < 0)) { setText(value === null ? '' : (value / 100).toFixed(2)); return; } last.current = v; onChange(v); }} />;
 }
 export function PctInput({ label, value, onChange, hint }: { label: ReactNode; value: number | null; onChange: (v: number | null) => void; hint?: ReactNode }) {
@@ -116,7 +116,7 @@ export function PctInput({ label, value, onChange, hint }: { label: ReactNode; v
   const last = useRef(value);
   useEffect(() => { if (value !== last.current) { setText(value === null ? '' : String(value / 100)); last.current = value; } }, [value]);
   return <TextField label={label} hint={hint} inputMode="decimal" post="%" value={text} placeholder="Needs input"
-    onChange={e => setText(e.target.value)}
+    onChange={e => { setText(e.target.value); const t = e.target.value.trim(); if (/^\d+([.,]\d{0,2})?$/.test(t)) { const v = Math.round(Number(t.replace(',', '.')) * 100); if (v <= 10000) { last.current = v; onChange(v); } } }}
     onBlur={() => { const t = text.trim(); const v = t === '' ? null : Math.round(Number(t.replace(',', '.')) * 100); if (v !== null && (!Number.isFinite(v) || v < 0 || v > 10000)) { setText(value === null ? '' : String(value / 100)); return; } last.current = v; onChange(v); }} />;
 }
 

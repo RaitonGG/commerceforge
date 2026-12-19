@@ -16,7 +16,7 @@ No live account was available while building, so every live adapter is **Unverif
 | Campaigns | Meta Marketing API | Unverified | Special ad categories, detailed interest targeting. Needs an ad account, a Page and a pixel. |
 | Campaigns | TikTok Marketing API | Unverified | Creating ads from a video file needs a TikTok video ID (upload in Ads Manager). Interest targeting. |
 | AI text | Anthropic, OpenAI, Gemini, OpenAI-compatible, Ollama | Unverified | Image, video and voice generation. |
-| Media | Built-in browser video composer | Available | No AI footage, no voiceover audio. Renders WebM in recent Chrome, Edge and Firefox. |
+| Media | Built-in browser video composer | Available | No AI footage, no voiceover audio. Records MP4 where the browser supports it, WebM otherwise (Firefox). Ad platform acceptance untested. |
 | Media | Image / video generation, text-to-speech | Planned | — |
 | Billing | Stripe Checkout and Billing Portal | Unverified | Usage-based billing. Live keys refused unless `ALLOW_LIVE_BILLING=true`. |
 

@@ -140,7 +140,7 @@ function Editor({ p, c, d, onChanged }: { p: any; c: any; d: any; onChanged: () 
       setRendering(0);
       const blob = await render(x, d.brand, x.aspect, setRendering, abort.current.signal);
       const total = totalDuration(x);
-      await upload(`/api/assets?${new URLSearchParams({ projectId: p.id, kind: 'creative_video', name: `${x.title} ${x.aspect.replace(':', 'x')}.webm`, origin: 'generated_in_app', license: 'Rendered in CommerceForge from your project images', creativeId: c.id, version: String(c.currentVersion), aspect: x.aspect, durationS: total.toFixed(2) })}`, blob, 'video/webm');
+      await upload(`/api/assets?${new URLSearchParams({ projectId: p.id, kind: 'creative_video', name: `${x.title} ${x.aspect.replace(':', 'x')}.${blob.type === 'video/mp4' ? 'mp4' : 'webm'}`, origin: 'generated_in_app', license: 'Rendered in CommerceForge from your project images', creativeId: c.id, version: String(c.currentVersion), aspect: x.aspect, durationS: total.toFixed(2) })}`, blob, blob.type || 'video/webm');
       toast({ text: `Rendered ${x.aspect} video (${(blob.size / 1e6).toFixed(1)} MB)` });
       onChanged();
     } catch (e) { if ((e as Error).name !== 'AbortError') onError(e); }

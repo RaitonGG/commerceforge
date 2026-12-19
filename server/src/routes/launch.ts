@@ -209,7 +209,10 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
   app.post('/api/projects/:id/campaigns', async (req) => {
     const p = getProject(ctx, org(req), (req.params as { id: string }).id);
     const { platform } = z.object({ platform: z.enum(['meta', 'tiktok']) }).parse(req.body);
-    const state = createCampaign(defaultConfig(ctx, p, platform), !!p.is_sample);
+    const cfg0 = defaultConfig(ctx, p, platform);
+    const same = ctx.db.get<{ n: number }>(`SELECT COUNT(*) n FROM campaigns WHERE project_id = ? AND platform = ?`, p.id, platform)!.n;
+    if (same > 0) cfg0.name = `${cfg0.name} (${same + 1})`.slice(0, 120);
+    const state = createCampaign(cfg0, !!p.is_sample);
     const id = uid('cmp');
     ctx.db.run('INSERT INTO campaigns (id, org_id, project_id, platform, state, based_on, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)', id, p.org_id, p.id, platform, JSON.stringify(state), campaignBasis(ctx, p), now(), now());
     activity(ctx, { orgId: p.org_id, projectId: p.id, userId: req.auth!.userId, action: 'launch.draft_created', detail: { campaignId: id, platform } });

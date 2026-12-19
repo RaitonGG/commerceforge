@@ -9,7 +9,7 @@ import { useSession } from '../lib/session';
 import { ago } from '../lib/format';
 
 const TABS = [
-  { id: 'workspace', label: 'Workspace' }, { id: 'ai', label: 'AI models' }, { id: 'members', label: 'Members' },
+  { id: 'account', label: 'Account' }, { id: 'workspace', label: 'Workspace' }, { id: 'ai', label: 'AI models' }, { id: 'members', label: 'Members' },
   { id: 'data', label: 'Data and activity' }, { id: 'affiliates', label: 'Referral programs', admin: true }, { id: 'instance', label: 'Instance', admin: true },
 ];
 
@@ -24,6 +24,7 @@ export default function Settings() {
       <nav className="tabs tabs-scroll" aria-label="Settings sections">{tabs.map(t => <NavLink key={t.id} to={`/settings/${t.id}`} className={({ isActive }) => isActive || (t.id === 'workspace' && tab === 'workspace') ? 'active' : ''} role="tab" aria-selected={tab === t.id}>{t.label}</NavLink>)}</nav>
       {q.isLoading ? <PageLoading /> : q.error ? <ErrorState error={q.error} /> : (
         <div style={{ maxWidth: 760 }}>
+          {tab === 'account' && <Account />}
           {tab === 'workspace' && <Workspace s={q.data} />}
           {tab === 'ai' && <Ai s={q.data} />}
           {tab === 'members' && <Members />}
@@ -198,6 +199,44 @@ function Instance() {
       <section className="card"><div className="card-head"><h3><ShieldAlert size={16} style={{ verticalAlign: '-3px' }} /> Security log</h3></div>
         <div className="list" style={{ maxHeight: 420, overflow: 'auto' }}>{d.audit.map((a: any, i: number) => <div key={i} className="list-item small"><span className="grow" style={{ textTransform: 'capitalize' }}>{ACTION_LABEL(a.action)}</span><span className="muted">{ago(a.at)}</span></div>)}</div>
       </section>
+    </div>
+  );
+}
+
+function Account() {
+  const toast = useToast();
+  const onError = useErrorToast();
+  const [pw, setPw] = useState({ current: '', next: '', again: '' });
+  const [del, setDel] = useState({ open: false, password: '', confirm: '' });
+  const change = useMutation({ mutationFn: () => post('/api/auth/password', { current: pw.current, next: pw.next }), onSuccess: () => { setPw({ current: '', next: '', again: '' }); toast({ text: 'Password changed. Other sessions were signed out.' }); }, onError });
+  const remove = useMutation({ mutationFn: () => post('/api/account/delete', { password: del.password, confirm: del.confirm }), onSuccess: () => { window.location.href = '/'; }, onError });
+  const mismatch = pw.again.length > 0 && pw.next !== pw.again;
+  return (
+    <div className="stack lg">
+      <section className="card"><div className="card-head"><h3>Change password</h3></div>
+        <form className="card-body stack" onSubmit={e => { e.preventDefault(); change.mutate(); }}>
+          <TextField label="Current password" type="password" autoComplete="current-password" value={pw.current} onChange={e => setPw({ ...pw, current: e.target.value })} />
+          <TextField label="New password" type="password" autoComplete="new-password" hint="At least 10 characters." value={pw.next} onChange={e => setPw({ ...pw, next: e.target.value })} />
+          <TextField label="New password again" type="password" autoComplete="new-password" error={mismatch ? 'The two new passwords differ.' : null} value={pw.again} onChange={e => setPw({ ...pw, again: e.target.value })} />
+          <div><Button type="submit" variant="filled" loading={change.isPending} disabled={!pw.current || pw.next.length < 10 || pw.next !== pw.again}>Change password</Button></div>
+        </form>
+      </section>
+      <section className="card"><div className="card-head"><h3>Delete account</h3></div>
+        <div className="card-body stack">
+          <p className="small muted" style={{ margin: 0 }}>Deletes your account. Workspaces where you are the only member are deleted with their projects, files and stored credentials. Download an export under Data and activity first if you want a copy. This cannot be undone.</p>
+          <div><Button variant="outlined" icon={<Trash2 size={16} />} onClick={() => setDel({ ...del, open: true })}>Delete my account</Button></div>
+        </div>
+      </section>
+      {del.open && (
+        <Dialog title="Delete your account?" onClose={() => setDel({ open: false, password: '', confirm: '' })}
+          actions={<><Button variant="text" onClick={() => setDel({ open: false, password: '', confirm: '' })}>Cancel</Button><Button variant="filled" loading={remove.isPending} disabled={!del.password || del.confirm !== 'DELETE'} onClick={() => remove.mutate()}>Delete permanently</Button></>}>
+          <div className="stack">
+            <p className="small" style={{ margin: 0 }}>This cannot be undone. Campaigns already on an ad platform are not touched there; the deletion is refused while any may still be running.</p>
+            <TextField label="Your password" type="password" autoComplete="current-password" value={del.password} onChange={e => setDel({ ...del, password: e.target.value })} />
+            <TextField label="Type DELETE to confirm" value={del.confirm} onChange={e => setDel({ ...del, confirm: e.target.value })} />
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

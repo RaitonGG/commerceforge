@@ -228,8 +228,10 @@ export function DiscoverBrowser({ onUseGroup, useLabel, sampleOnly, excludeSampl
   const [openAd, setOpenAd] = useState<string | null>(null);
   const [openGroup, setOpenGroup] = useState<Group | null>(null);
   const [showSearch, setShowSearch] = useState(false);
-  const groups = useQuery({ queryKey: ['groups', filter.q, excludeSample], queryFn: () => get(`/api/discover/groups?q=${encodeURIComponent(filter.q)}&includeSample=${!excludeSample}`), enabled: view === 'groups' });
-  const params = new URLSearchParams({ q: filter.q, platform: filter.platform, format: filter.format, active: filter.active, sort: filter.sort, favorites: String(filter.favorites), includeSample: String(!excludeSample), limit: '120', ...Object.fromEntries((['advertiser', 'domain', 'language', 'from', 'to'] as const).filter(k => filter[k].trim()).map(k => [k, filter[k].trim()])) });
+  const adProviders = useQuery({ queryKey: ['ad-providers'], queryFn: () => get<any[]>('/api/discover/providers') });
+  const sampleOffered = (adProviders.data ?? []).some(p => p.id === 'sample' && p.available !== false);
+  const groups = useQuery({ queryKey: ['groups', filter.q, excludeSample], queryFn: () => get(`/api/discover/groups?q=${encodeURIComponent(filter.q)}${excludeSample ? '&includeSample=false' : ''}`), enabled: view === 'groups' });
+  const params = new URLSearchParams({ q: filter.q, platform: filter.platform, format: filter.format, active: filter.active, sort: filter.sort, favorites: String(filter.favorites), limit: '120', ...(excludeSample ? { includeSample: 'false' } : {}), ...Object.fromEntries((['advertiser', 'domain', 'language', 'from', 'to'] as const).filter(k => filter[k].trim()).map(k => [k, filter[k].trim()])) });
   const ads = useQuery({ queryKey: ['ads', params.toString()], queryFn: () => get(`/api/discover/ads?${params}`), enabled: view !== 'groups' });
   const groupList: Group[] = useMemo(() => (groups.data?.groups ?? []).filter((g: Group) => !sampleOnly || g.isSample), [groups.data, sampleOnly]);
   const adList: Ad[] = (ads.data?.ads ?? []).filter((a: Ad) => !sampleOnly || a.isSample);
@@ -261,7 +263,7 @@ export function DiscoverBrowser({ onUseGroup, useLabel, sampleOnly, excludeSampl
       )}
 
       {empty ? (
-        <div className="card"><Empty icon={<Search size={28} />} title="No ads saved yet" action={<Button variant="filled" onClick={() => setShowSearch(true)}>Search ads</Button>}>Search a connected ad library, or use the sample source to try the flow. Results are saved, grouped into products and scored.</Empty></div>
+        <div className="card"><Empty icon={<Search size={28} />} title="No ads saved yet" action={<Button variant="filled" onClick={() => setShowSearch(true)}>Search ads</Button>}>{sampleOffered ? 'Search a connected ad library, or use the sample source to try the flow.' : 'Connect an ad library under Integrations, then search it.'} Results are saved, grouped into products and scored.</Empty></div>
       ) : view === 'groups' ? (
         groups.isLoading ? <div className="grid auto">{[0, 1, 2, 3].map(i => <Skeleton key={i} h={300} r={16} />)}</div> :
           <div className="grid auto">{groupList.map((g, i) => <GroupCard key={g.id} g={g} rank={i + 1} onOpen={() => setOpenGroup(g)} />)}</div>

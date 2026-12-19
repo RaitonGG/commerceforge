@@ -342,7 +342,8 @@ button.nav-item { border: 0; background: none; width: 100%; text-align: left; cu
 
 /* Source: offers table. The economics card moves under the table until there is room for both side by side. */
 @media (max-width: 1500px) { .split.source-split { grid-template-columns: minmax(0, 1fr); } .split.source-split > aside { position: static; } }
-@media (max-width: 1100px) { .table.offers .col-detail { display: none; } }
+@media (max-width: 1500px) { .table.offers .col-detail { display: none; } }
+.table.offers td[data-label='Delivery'] { white-space: nowrap; min-width: 92px; }
 /* Phones: each offer is a card, nothing sticks over the names. */
 @media (max-width: 767px) {
   .table.offers thead { display: none; }
@@ -380,3 +381,8 @@ button.nav-item { border: 0; background: none; width: 100%; text-align: left; cu
 /* Settings tabs: a fade marks that the strip scrolls. */
 .tabs-scroll { mask-image: linear-gradient(to right, #000 85%, transparent); -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); }
 @media (max-width: 767px) { .page-head h1 { font: var(--t-title-l); } .page-head { margin-bottom: var(--s3) !important; } }
+@media (min-width: 768px) and (max-width: 1500px) {
+  .table.offers td.actions-cell .row { flex-direction: column; align-items: stretch; gap: 2px; }
+  .table.offers td:first-child { min-width: 200px !important; }
+  .table.offers td, .table.offers th { padding-left: 10px; padding-right: 10px; }
+}

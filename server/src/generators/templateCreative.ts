@@ -81,10 +81,10 @@ export function generateConceptsTemplate(ctx: GenContext, count = 3, analysis?: 
     const hooks: Record<CreativeContent['angle'], string[]> = {
       problem_solution: [`Still putting up with the old way?`, `This is the fix for your ${lower} problem`, `Stop settling for “it’ll do”`],
       demonstration: [`Watch what the ${lower} does in 10 seconds`, `Here’s the ${lower} in action`, `One ${lower}, three ways to use it`],
-      lifestyle: [`My evenings since this arrived`, `POV: your routine, upgraded`, `The small thing that changed my mornings`],
+      lifestyle: [`Where the ${lower} fits in your day`, `POV: your routine, upgraded`, `A small upgrade for everyday routines`],
       feature: [`${attrs[0] ? cap(attrs[0]) : 'Built for everyday use'}. That’s the point.`, `Three details that matter`, `Why the ${lower} works`],
       educational: [`How to choose a ${lower}`, `3 things to check before you buy a ${lower}`, `What nobody tells you about ${lower}s`],
-      ugc_style: [`Okay, honest first impressions`, `I tried the ${lower} for a week`, `Unboxing the ${lower}`],
+      ugc_style: [`What comes in the box`, `Unboxing the ${lower}`, `A first look at the ${lower}`],
     };
     let hook = pick(r, hooks[angle]);
     if (preferred === 'POV' && angle === 'lifestyle') hook = `POV: you finally got a ${lower}`;
@@ -96,7 +96,7 @@ export function generateConceptsTemplate(ctx: GenContext, count = 3, analysis?: 
       lifestyle: [['Warm, natural-light scene of the setting', hook, hook], ['Product in the scene, slow push-in', name, 'It just fits in.'], ['Detail shot of the product', featureLine, featureLine + '.'], ['Calm end card with brand', brand, 'Find it at the link.']],
       feature: [['Bold title card over product', hook, hook], ['Detail 1 macro shot', attrs[0] ?? 'Thoughtful design', attrs[0] ?? 'Thoughtful design.'], ['Detail 2 macro shot', attrs[1] ?? 'Easy to use', attrs[1] ?? 'Easy to use.'], ['Product hero and CTA', 'Shop now', 'Shop now.']],
       educational: [['Text-led title card', hook, hook], ['Tip 1 with product shot', 'Check the build', 'First, check how it’s built.'], ['Tip 2 with product in use', 'Check daily comfort', 'Then, think about everyday use.'], ['Summary + product', name, `That’s why we picked the ${lower}.`]],
-      ugc_style: [['Selfie-style framing, product in hand', hook, hook], ['Unboxing, natural light', 'First look', 'First look — here’s what’s in the box.'], ['Using it, handheld camera', featureLine, `${featureLine}. Pretty handy.`], ['Product held to camera', 'Link below', 'Link’s below if you want one.']],
+      ugc_style: [['Selfie-style framing, product in hand', hook, hook], ['Unboxing, natural light', 'First look', 'First look — here’s what’s in the box.'], ['Using it, handheld camera', featureLine, `${featureLine}.`], ['Product held to camera', 'Link below', 'Link’s below if you want one.']],
     };
     const motions: CreativeContent['scenes'][number]['motion'][] = ['zoom_in', 'pan_left', 'zoom_out', 'still'];
     const per = Math.round((total / 4) * 10) / 10;
