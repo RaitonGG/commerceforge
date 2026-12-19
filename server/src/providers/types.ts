@@ -41,7 +41,13 @@ export class ProviderError extends Error {
 }
 
 export function classifyHttp(provider: string, status: number, body: string): ProviderError {
-  const snippet = body.slice(0, 300).replace(/\s+/g, ' ');
+  // Most APIs answer with JSON like {"error":{"message":"…"}}: show the message, not the raw JSON.
+  let readable = '';
+  try {
+    const j = JSON.parse(body) as { error?: { message?: string; error_user_msg?: string } | string; message?: string; error_description?: string };
+    readable = typeof j.error === 'string' ? (j.error_description || j.message || j.error) : (j.error?.error_user_msg || j.error?.message || j.message || '');
+  } catch { /* not JSON */ }
+  const snippet = (readable || body).slice(0, 300).replace(/\s+/g, ' ');
   if (status === 401) return new ProviderError('invalid_credentials', `${provider} rejected the credentials (401).`, provider);
   if (status === 403) return new ProviderError('permission', `${provider} denied access (403). Check the app's permissions or approval. ${snippet}`, provider);
   if (status === 404) return new ProviderError('not_found', `${provider} returned 404.`, provider);
