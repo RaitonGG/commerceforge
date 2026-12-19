@@ -19,6 +19,8 @@ export default function LaunchStage({ project: p }: { project: any }) {
   const refresh = () => { qc.invalidateQueries({ queryKey: ['launch', p.id] }); qc.invalidateQueries({ queryKey: ['project', p.id] }); };
   const create = useMutation({ mutationFn: (platform: string) => post(`/api/projects/${p.id}/campaigns`, { platform }), onSuccess: (c: any) => { refresh(); setSelected(c.id); }, onError });
   const stage = p.stages.find((s: any) => s.id === 'launch');
+  const [autoRan, setAutoRan] = useState(false);
+  useEffect(() => { if (p.isSample && q.data && q.data.creatives.length > 0 && q.data.campaigns.length === 0 && !autoRan) { setAutoRan(true); create.mutate('meta'); } }, [q.data, p.isSample, autoRan]);
   if (q.isLoading) return <Skeleton h={480} r={16} />;
   const d = q.data;
   const current = d.campaigns.find((c: any) => c.id === selected) ?? d.campaigns[d.campaigns.length - 1];
@@ -185,7 +187,7 @@ function CarriedOver({ p }: { p: any }) {
   const earlier = p.stages.filter((s: any) => s.id !== 'launch');
   return (
     <section className="carried" aria-label="Filled from earlier stages">
-      <span className="small muted">Filled from earlier stages</span>
+      <h3 className="section-title" style={{ margin: 0 }}>Already filled in from earlier stages</h3>
       <ol>
         {earlier.map((s: any) => (
           <li key={s.id}><Link to={`/projects/${p.id}/${s.id}`}><b>{s.label}</b><span className="muted">{s.summary ?? '—'}</span></Link></li>
@@ -206,7 +208,7 @@ function AuthorizeDialog({ c, onClose, onDone }: { c: any; onClose: () => void; 
   return (
     <Dialog title="Authorize advertising spend" onClose={onClose} wide
       actions={<><Button variant="text" onClick={onClose}>Not now</Button>{c.isSample
-        ? <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} onClick={rehearse}>Rehearse authorization</Button>
+        ? <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} onClick={rehearse}>Authorize {money(c.maxSpendCents, cur)} max spend (rehearsal)</Button>
         : <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} loading={m.isPending} onClick={() => m.mutate()}>Authorize {money(c.maxSpendCents, cur)} max spend</Button>}</>}>
       <div className="stack lg">
         {c.isSample && <Notice tone="warning" title="Sample project.">This is the same screen you will confirm for a real campaign. Here the button only rehearses it: nothing is saved, published or spent.</Notice>}

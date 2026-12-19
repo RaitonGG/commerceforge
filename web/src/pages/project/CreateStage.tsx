@@ -23,6 +23,9 @@ export default function CreateStage({ project: p }: { project: any }) {
     onSuccess: j => { setJob(null); refresh(); if (j.status === 'failed') onError(new Error(j.error ?? 'Generation failed')); else if (j.result?.ids?.[0]) setSelected(j.result.ids[0]); }, onError,
   });
   const stage = p.stages.find((s: any) => s.id === 'create');
+  const autoRan = useRef(false);
+  const buildOk = ['completed', 'approved', 'review'].includes(p.stages.find((s: any) => s.id === 'build')?.status);
+  useEffect(() => { if (p.isSample && q.data && q.data.creatives.length === 0 && buildOk && !autoRan.current) { autoRan.current = true; concepts.mutate(3); } }, [q.data, p.isSample, buildOk]);
   if (q.isLoading) return <Skeleton h={480} r={16} />;
   const d = q.data;
   const current = d.creatives.find((c: any) => c.id === selected) ?? d.creatives[0];

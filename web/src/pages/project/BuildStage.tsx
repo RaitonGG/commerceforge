@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Monitor, Smartphone, Wand2, CheckCircle2, Download, Upload, RotateCcw, ArrowRight, Pencil, ExternalLink, Store } from 'lucide-react';
@@ -29,6 +29,10 @@ export default function BuildStage({ project: p }: { project: any }) {
   const restore = useMutation({ mutationFn: (version: number) => post(`/api/projects/${p.id}/build/restore`, { version }), onSuccess: () => { refresh(); toast({ text: 'Restored as a new version' }); }, onError });
   const d = q.data;
   const stage = p.stages.find((s: any) => s.id === 'build');
+  // The sample walks itself forward: an empty Build starts its draft on first visit.
+  const autoRan = useRef(false);
+  const sourceOk = ['completed', 'review'].includes(p.stages.find((s: any) => s.id === 'source')?.status);
+  useEffect(() => { if (p.isSample && d && !d.content && sourceOk && !autoRan.current) { autoRan.current = true; generate.mutate(undefined); } }, [d, p.isSample, sourceOk]);
   if (q.isLoading) return <Skeleton h={480} r={16} />;
   const hasSupplier = p.stages.find((s: any) => s.id === 'source')?.status === 'completed' || p.stages.find((s: any) => s.id === 'source')?.status === 'review';
   if (!d.content) return (

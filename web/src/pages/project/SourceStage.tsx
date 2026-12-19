@@ -29,10 +29,19 @@ export default function SourceStage({ project: p }: { project: any }) {
     onError,
   });
   const select = useMutation({ mutationFn: (body: any) => put(`/api/projects/${p.id}/source/selection`, body), onSuccess: refresh, onError });
-  const autoSearched = useMemo(() => ({ done: false }), [p.id]);
+  const autoSearched = useMemo(() => ({ done: false, picked: false }), [p.id]);
   useEffect(() => {
     // The sample project searches on first visit so the flow never stops on an empty table.
     if (p.isSample && src.data && src.data.offers.length === 0 && !autoSearched.done && p.product) { autoSearched.done = true; search.mutate(); }
+  }, [src.data, p.isSample]);
+  // ...and picks the best-ranked offer as primary so the break-even ROAS shows at once. The user can change it.
+  useEffect(() => {
+    const offers = src.data?.offers ?? [];
+    if (p.isSample && offers.length > 0 && !offers.some((o: any) => o.role === 'primary') && !select.isPending && !autoSearched.picked) { autoSearched.picked = true;
+      // Best-ranked offer whose landed cost is known and whose match is at least "likely".
+      const usable = offers.filter((o: any) => o.landedCents !== null && o.match?.confidence >= 0.65);
+      const first = usable[0] ?? offers[0];
+      select.mutate({ primaryOfferId: first.id, backupOfferId: usable.find((o: any) => o.id !== first.id)?.id ?? null }); }
   }, [src.data, p.isSample]);
 
   if (!p.product) return <div className="card"><Empty title="Choose a product first" action={<Button variant="filled" onClick={() => nav(`/projects/${p.id}/discover`)}>Go to Discover</Button>}>Supplier matching starts from the product you pick in Discover.</Empty></div>;
