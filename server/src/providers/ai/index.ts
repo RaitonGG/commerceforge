@@ -75,7 +75,7 @@ function openAiLike(id: string, name: string, defaultBase: string, docsUrl: stri
       // Ollama: nobody chose a model and the built-in default isn't pulled, so use one that is installed.
       if (id === 'ollama' && model === defaultModel) {
         const installed = await listModels(ctx, cleanBase(ctx.credentials?.baseUrl || defaultBase), key).catch((): string[] => []);
-        if (installed.length && !installed.includes(model)) model = installed[0];
+        if (installed.length && !hasModel(installed, model)) model = installed[0];
       }
       const data = await postJson(ctx, name, url, key ? { authorization: `Bearer ${key}` } : {}, {
         model,
@@ -105,13 +105,17 @@ function openAiLike(id: string, name: string, defaultBase: string, docsUrl: stri
         try { installed = ((JSON.parse(r.text)?.data ?? []) as { id: string }[]).map(m => m.id).filter(m => !/embed/i.test(m)); } catch { /* ignore */ }
         if (!installed.length) throw new ProviderError('bad_request', 'Ollama is running but has no models. In a terminal run “ollama pull gemma3” (or any model), then test again.', id);
         const chosen = ctx.credentials?.model;
-        if (chosen && !installed.includes(chosen)) throw new ProviderError('bad_request', `Ollama has no model called “${chosen}”. Installed: ${installed.slice(0, 5).join(', ')}${installed.length > 5 ? ` and ${installed.length - 5} more` : ''}. Put one of these in Default model, or run “ollama pull ${chosen}”.`, id);
+        if (chosen && !hasModel(installed, chosen)) throw new ProviderError('bad_request', `Ollama has no model called “${chosen}”. Installed: ${installed.slice(0, 5).join(', ')}${installed.length > 5 ? ` and ${installed.length - 5} more` : ''}. Put one of these in Default model, or run “ollama pull ${chosen}”.`, id);
         return { ok: true, message: `Ollama reachable. Using ${chosen || installed[0]}${installed.length > 1 ? ` (${installed.length} installed)` : ''}.` };
       }
       return { ok: true, message: `${name} reachable.` };
     },
   };
 }
+
+/** Ollama treats “gemma3” and “gemma3:latest” as the same model. */
+const bare = (m: string) => m.replace(/:latest$/, '');
+const hasModel = (installed: string[], m: string) => installed.some(i => bare(i) === bare(m));
 
 async function listModels(ctx: ProviderContext, base: string, key?: string): Promise<string[]> {
   const r = await ctx.fetch(base + '/models', { headers: key ? { authorization: `Bearer ${key}` } : {} });

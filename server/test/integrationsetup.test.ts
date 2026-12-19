@@ -34,6 +34,8 @@ describe('connecting integrations', () => {
     expect(none.message).toContain('ollama pull');
     const wrong = await ollama.test(ctx({ model: 'llama3.1' }, () => ({ status: 200, text: models(['gemma3:4b']) }))).catch(e => e);
     expect(wrong.message).toMatch(/no model called “llama3.1”.*gemma3:4b/);
+    const tagged = await ollama.test(ctx({ model: 'gemma3' }, () => ({ status: 200, text: models(['gemma3:latest']) })));
+    expect(tagged.ok).toBe(true);
   });
 
   it('Ollama uses an installed model when none is chosen, with thinking off', async () => {
@@ -46,6 +48,9 @@ describe('connecting integrations', () => {
     expect(sent.model).toBe('gemma3:4b');
     expect(sent.reasoning_effort).toBe('none');
     expect(r.text).toBe('{"a":1}');
+    let used = '';
+    await ollama.complete(ctx({}, (url, body) => url.endsWith('/models') ? { status: 200, text: models(['qwen3:8b', 'llama3.1:latest']) } : (used = JSON.parse(body!).model, { status: 200, text: JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: '{}' } }] }) })), ollama.defaultModel, { system: 's', prompt: 'p', schemaName: 'x', jsonSchema: {} });
+    expect(used).toBe('llama3.1');
   });
 
   it('an empty answer cut off by the token limit says so', async () => {
