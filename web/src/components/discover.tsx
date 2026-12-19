@@ -204,9 +204,10 @@ export function SearchPanel({ onDone, sampleOnly, onEnterProduct }: { onDone?: (
     onSuccess: (r: any) => {
       const n = r.ids.length;
       if (n === 0) { setNotes([`No ads matched${q ? ` “${q}”` : ''} in ${info?.name ?? 'this source'}. Nothing was saved; try other keywords, countries or filters.`, ...(r.notes ?? [])]); return; }
-      setNotes(r.notes ?? []); qc.invalidateQueries({ queryKey: ['groups'] }); qc.invalidateQueries({ queryKey: ['ads'] }); toast({ text: `Saved ${n} ad${n === 1 ? '' : 's'}${q ? ` for “${q}”` : ''}` }); onDone?.();
+      setNotes(r.notes ?? []); qc.invalidateQueries({ queryKey: ['groups'] }); qc.invalidateQueries({ queryKey: ['ads'] }); qc.invalidateQueries({ queryKey: ['ad-providers'] }); toast({ text: `Saved ${n} ad${n === 1 ? '' : 's'}${q ? ` for “${q}”` : ''}` }); onDone?.();
     },
-    onError,
+    // The panel below explains a failed search in full, so only unexpected errors become a toast.
+    onError: (e: any) => { qc.invalidateQueries({ queryKey: ['ad-providers'] }); if (!/facebook\.com\/ID/.test(String(e?.message))) onError(e); },
   });
   return (
     <div className="card pad stack">
