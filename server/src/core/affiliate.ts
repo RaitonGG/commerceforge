@@ -26,7 +26,7 @@ export interface AffiliateProgram {
  */
 export const PROJECT_REFERRAL_LINKS = {
   hostinger: 'https://www.hostinger.com?REFERRALCODE=S7ZNOTABODCM',
-  shopify: '',
+  shopify: 'https://shopify.pxf.io/c/8484066/1424184/13624',
 };
 
 export const DEFAULT_PROGRAMS: AffiliateProgram[] = [
