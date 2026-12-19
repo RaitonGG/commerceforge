@@ -33,8 +33,14 @@ const stripeInfo: ProviderInfo = {
 };
 
 /** Direct links to the page where each provider's credentials are created (checked 2026-12-19). */
-const GET_KEYS: Record<string, { url: string; steps: string }> = {
-  meta_ad_library: { url: 'https://www.facebook.com/ads/library/api', steps: 'Confirm your identity with Meta from this page, create an app at developers.facebook.com, then press Generate Access Token in the Graph API Explorer.' },
+const GET_KEYS: Record<string, NonNullable<ProviderInfo['getKeys']>> = {
+  // Order from facebook.com/ads/library/api. Skipping step 1 makes every search fail with error code 10.
+  meta_ad_library: { url: 'https://www.facebook.com/ID', steps: [
+    { text: 'Confirm your identity and location with Meta. This is required for the Ad Library API, and Meta can take a few days to approve it.', url: 'https://www.facebook.com/ID', linkLabel: 'Confirm identity' },
+    { text: 'Create a Meta for Developers account and an app (My apps → Create app).', url: 'https://developers.facebook.com/apps', linkLabel: 'Meta for Developers' },
+    { text: 'After Meta confirms your identity, open the Graph API Explorer, choose your app and press Generate Access Token. Paste the token here.', url: 'https://developers.facebook.com/tools/explorer/', linkLabel: 'Graph API Explorer' },
+    { text: 'Explorer tokens expire within hours. For one that lasts about 60 days, paste it into the Access Token Debugger and press Extend Access Token.', url: 'https://developers.facebook.com/tools/debug/accesstoken/', linkLabel: 'Access Token Debugger' },
+  ] },
   tiktok_ad_library: { url: 'https://developers.tiktok.com/products/commercial-content-api', steps: 'Apply for the Commercial Content API. After approval, copy the client key and secret from your developer portal.' },
   cj: { url: 'https://www.cjdropshipping.com/my.html#/authorize/API', steps: 'Sign in, press Add API, choose type API Key and copy it. If the page is missing, install the API app (App Store → Others) first.' },
   aliexpress: { url: 'https://portals.aliexpress.com', steps: 'Join the affiliate program, create an app in the AliExpress Open Platform, then copy the App Key, App Secret and your tracking ID.' },

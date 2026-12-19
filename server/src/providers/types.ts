@@ -27,9 +27,12 @@ export interface ProviderInfo {
   costs: string;
   docsUrl: string;
   /** Where the user gets the credentials, with the steps in one or two short sentences. */
-  getKeys?: { url: string; steps: string };
+  /** Where to get credentials. steps is one sentence, or numbered steps that can each carry their own link. */
+  getKeys?: { url: string; steps: string | GetKeysStep[] };
   lastVerified: string | null; // date the adapter was checked against the live service; null = never
 }
+
+export interface GetKeysStep { text: string; url?: string; linkLabel?: string }
 
 export type ErrorKind = 'missing_credentials' | 'invalid_credentials' | 'expired_credentials' | 'permission' | 'rate_limited'
   | 'timeout' | 'unsupported' | 'bad_request' | 'provider_error' | 'network' | 'not_found';

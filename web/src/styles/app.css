@@ -405,3 +405,6 @@ button.nav-item { border: 0; background: none; width: 100%; text-align: left; cu
 .seg button.on { background: var(--surface-c-lowest); color: var(--on-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
 .seg button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .steps { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.get-keys .steps { gap: 8px; }
+.get-keys .steps li { line-height: 1.45; }
+.ext-link { display: inline-flex; align-items: center; gap: 3px; font-weight: 500; white-space: nowrap; }

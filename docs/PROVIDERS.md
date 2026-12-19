@@ -6,7 +6,7 @@ No live account was available while building, so every live adapter is **Unverif
 
 | Area | Provider | Status | What it cannot do |
 |---|---|---|---|
-| Ad research | Meta Ad Library API | Unverified | Commercial ads that never reached the EU/UK are not in the API. No spend or impressions for commercial ads. Needs identity confirmation with Meta. |
+| Ad research | Meta Ad Library API | Unverified | Commercial ads that never reached the EU, the UK or Brazil are not in the API. No spend or impressions for commercial ads. Needs identity confirmation with Meta. |
 | Ad research | TikTok Commercial Content API | Unverified | EU ads only. Needs an approved research/commercial content application. |
 | Ad research | Sample | Sample | Fictional. |
 | Suppliers | AliExpress (affiliate API) | Unverified | Exact shipping cost is not in search results. Needs an AliExpress affiliate app key. |

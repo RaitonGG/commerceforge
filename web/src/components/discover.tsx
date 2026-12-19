@@ -197,7 +197,7 @@ export function SearchPanel({ onDone, sampleOnly }: { onDone?: () => void; sampl
         <div style={{ alignSelf: 'flex-end' }}><Button variant="filled" icon={<Search size={18} />} loading={m.isPending} disabled={!!info && info.id !== 'sample' && !info.connected} onClick={() => m.mutate()}>Search</Button></div>
       </div>
       <div className="row wrap" style={{ gap: 6 }} role="group" aria-label="Countries">
-        <span className="small muted" style={{ marginRight: 4 }} title="Meta's Ad Library returns commercial ads only for EU countries and the UK.">Countries (EU and UK: the ad library's coverage)</span>
+        <span className="small muted" style={{ marginRight: 4 }} title="Meta's Ad Library returns commercial ads only for the EU, the UK and Brazil.">Countries (EU, UK and Brazil: the ad library's coverage)</span>
         {COUNTRIES.map(c => <button key={c} type="button" className="chip" style={{ height: 28 }} aria-pressed={countries.includes(c)} onClick={() => setCountries(x => x.includes(c) ? x.filter(y => y !== c) : [...x, c])}>{c}</button>)}
       </div>
       <div><Button size="sm" variant="text" aria-expanded={more} onClick={() => setMore(x => !x)}>{more ? 'Fewer filters' : 'More filters'}</Button></div>

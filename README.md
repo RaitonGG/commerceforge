@@ -161,7 +161,7 @@ Without Docker: `npm run build && npm run reset-password -- you@example.com`.
 | AI text | Anthropic Claude, OpenAI, Google Gemini, OpenRouter (sign in), any OpenAI-compatible endpoint, Ollama | Built from official docs |
 | Video | Built-in composer: in the browser, or MP4 on the server | Working |
 
-**[How to get each key and test it for free →](docs/TESTING_WITH_REAL_ACCOUNTS.md)** Includes sandbox ad accounts, so nothing can spend while you try it. Note: Meta's ad library API only includes ordinary product ads that reached the EU or the UK.
+**[How to get each key and test it for free →](docs/TESTING_WITH_REAL_ACCOUNTS.md)** Includes sandbox ad accounts, so nothing can spend while you try it. Note: Meta's ad library API only includes ordinary product ads that reached the EU, the UK or Brazil.
 
 What each integration can and cannot do is listed in [docs/PROVIDERS.md](docs/PROVIDERS.md), including what the platforms simply do not publish.
 

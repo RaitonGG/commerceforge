@@ -4,12 +4,13 @@ import { provider as providerMetric, unavailable } from '../../core/metrics.js';
 
 /**
  * Meta Ad Library API (ads_archive). Facts in docs/PROVIDER_RESEARCH.md §1.
- * Commercial ads are only returned when they reached the EU/UK. Spend and
+ * Commercial ads are only returned when they reached the EU, the UK or Brazil
+ * (facebook.com/ads/library/api, checked 2026-12-19). Spend and
  * impressions are never available for commercial ads; eu_total_reach is.
  * The API returns no landing URL, only link captions (usually a domain).
  */
 
-export const META_EU_UK = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'GB'];
+export const META_EU_UK = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'GB', 'BR'];
 
 const FIELDS = ['id', 'ad_creation_time', 'ad_creative_bodies', 'ad_creative_link_captions', 'ad_creative_link_descriptions', 'ad_creative_link_titles',
   'ad_delivery_start_time', 'ad_delivery_stop_time', 'ad_snapshot_url', 'languages', 'page_id', 'page_name', 'publisher_platforms', 'eu_total_reach', 'target_locations'];
@@ -61,7 +62,7 @@ export const metaAdLibrary: AdsProvider = {
   info: {
     id: 'meta_ad_library', name: 'Meta Ad Library', category: 'ads', status: 'implemented_unverified',
     summary: 'Searches Facebook and Instagram ads through Meta’s official Ad Library API.',
-    capabilities: ['Keyword search', 'Country filter (EU/UK)', 'Active status', 'Delivery dates', 'Media type', 'Languages', 'Platforms', 'EU reach'],
+    capabilities: ['Keyword search', 'Country filter (EU, UK, Brazil)', 'Active status', 'Delivery dates', 'Media type', 'Languages', 'Platforms', 'EU reach'],
     unsupported: ['Ads that never reached the EU or UK', 'Spend and impressions for commercial ads', 'Landing page URL (only the caption domain)', 'Creative media files', 'Engagement'],
     credentials: [
       { key: 'accessToken', label: 'Access token', secret: true, help: 'A user access token from a Meta app with Ad Library API access (identity confirmation required).' },
