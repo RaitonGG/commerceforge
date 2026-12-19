@@ -68,9 +68,21 @@ export function drawFrame(ctx: CanvasRenderingContext2D, c: CreativeLike, brand:
   if (img) {
     const k = s.motion === 'zoom_in' ? 1 + 0.12 * ease(local) : s.motion === 'zoom_out' ? 1.12 - 0.12 * ease(local) : 1.08;
     const dx = s.motion === 'pan_left' ? (0.5 - ease(local)) * W * 0.06 : s.motion === 'pan_right' ? (ease(local) - 0.5) * W * 0.06 : 0;
-    const scale = Math.max(W / img.width, H / img.height) * k;
-    const w = img.width * scale, h = img.height * scale;
-    ctx.drawImage(img, (W - w) / 2 + dx, (H - h) / 2, w, h);
+    const cover = Math.max(W / img.width, H / img.height);
+    const mismatch = cover / Math.min(W / img.width, H / img.height); // >1 when the frame and image shapes differ
+    if (idx === 0 && mismatch > 1.3) {
+      // Opening scene in a frame of another shape (a square product shot in 9:16): show the whole product,
+      // over a soft, dimmed fill of the same image, so nothing important is cropped off.
+      const cw = img.width * cover, ch = img.height * cover;
+      ctx.save(); ctx.filter = 'blur(24px)'; ctx.globalAlpha = 0.45; ctx.drawImage(img, (W - cw) / 2, (H - ch) / 2, cw, ch); ctx.restore();
+      const fit = Math.min(W / img.width, H / img.height) * 0.96 * (k / 1.08);
+      const w = img.width * fit, h = img.height * fit;
+      ctx.drawImage(img, (W - w) / 2 + dx, (H - h) / 2, w, h);
+    } else {
+      const scale = cover * k;
+      const w = img.width * scale, h = img.height * scale;
+      ctx.drawImage(img, (W - w) / 2 + dx, (H - h) / 2, w, h);
+    }
   } else {
     // No usable image: a clean brand card with the scene's visual note.
     ctx.fillStyle = pal.surface; ctx.fillRect(0, 0, W, H);

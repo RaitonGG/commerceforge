@@ -51,7 +51,7 @@ export default function DiscoverStage({ project: p }: { project: any }) {
                 <div className="row small muted"><Check size={14} className="qa-ok" />Flows into Source, Build and Create automatically.</div>
               </div>
             </section>
-            <Button variant="filled" size="lg" icon={<ArrowRight size={18} />} onClick={() => nav(`/projects/${p.id}/source`)}>Find suppliers</Button>
+            <Button variant="tonal" size="lg" icon={<ArrowRight size={18} />} onClick={() => nav(`/projects/${p.id}/source`)}>Find suppliers</Button>
           </aside>
         </div>
       )}

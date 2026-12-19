@@ -70,6 +70,7 @@ function CampaignView({ c, d, onChanged, onReview }: { c: any; d: any; onChanged
   const set = (k: string, v: any) => setX((o: any) => ({ ...o, [k]: v }));
   const days = (() => { const a = Date.parse(`${x.startDate}T00:00:00Z`), b = Date.parse(`${x.endDate}T00:00:00Z`); return Number.isFinite(a) && Number.isFinite(b) && b >= a ? (b - a) / 86400000 + 1 : null; })();
   const maxSpend = days && x.dailyBudgetCents ? x.dailyBudgetCents * days : null;
+  const rehearsed = useRehearsed(c.id) && !!d.isSample;
   const fieldIssue = (f: string) => c.issues.find((i: any) => i.field === f)?.message;
   const metrics = c.metrics?.values ?? d.emptyMetrics;
 
@@ -148,6 +149,8 @@ function CampaignView({ c, d, onChanged, onReview }: { c: any; d: any; onChanged
             </div>
             {c.authorization ? (
               <div className="notice success"><ShieldCheck size={18} aria-hidden /><div><b>Authorized</b><div className="small">{c.authorization.statement}</div><div className="small">{new Date(c.authorization.approvedAt).toLocaleString()}</div></div></div>
+            ) : rehearsed ? (
+              <div className="notice info"><ShieldCheck size={18} aria-hidden /><div><b>Rehearsed (sample)</b><div className="small">In a real project this step records your authorization for exactly {maxSpend ? money(maxSpend, cur) : 'this maximum'} and unlocks Publish. Sample campaigns never publish, so Publish stays off here. Start a project of your own to do this for real.</div></div></div>
             ) : (
               <div className="notice"><Lock size={18} aria-hidden /><div className="small">Not authorized. Publishing stays locked until you confirm this exact maximum.</div></div>
             )}
@@ -197,6 +200,16 @@ function CarriedOver({ p }: { p: any }) {
   );
 }
 
+/** The sample's rehearsal leaves a visible mark for this browser session; nothing is stored on the server. */
+const REHEARSED = 'cf-rehearsed:';
+function markRehearsed(id: string) { try { sessionStorage.setItem(REHEARSED + id, '1'); } catch { /* private mode */ } window.dispatchEvent(new Event('cf-rehearsed')); }
+function useRehearsed(id: string) {
+  const read = () => { try { return sessionStorage.getItem(REHEARSED + id) === '1'; } catch { return false; } };
+  const [v, setV] = useState(read);
+  useEffect(() => { const f = () => setV(read()); window.addEventListener('cf-rehearsed', f); return () => window.removeEventListener('cf-rehearsed', f); }, [id]);
+  return v;
+}
+
 function AuthorizeDialog({ c, onClose, onDone }: { c: any; onClose: () => void; onDone: () => void }) {
   const [ack, setAck] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -204,11 +217,11 @@ function AuthorizeDialog({ c, onClose, onDone }: { c: any; onClose: () => void; 
   const toast = useToast();
   const m = useMutation({ mutationFn: () => post(`/api/campaigns/${c.id}/authorize`, { maxSpendCents: c.maxSpendCents, acknowledge: true }), onSuccess: () => { onDone(); onClose(); }, onError: (e: any) => setErr(e instanceof ApiError ? e.message : String(e)) });
   const tiktok = c.config.platform === 'tiktok';
-  const rehearse = () => { onClose(); toast({ text: `Rehearsal only: in a real project this records your authorization for ${money(c.maxSpendCents, cur)} and unlocks Publish. Nothing was saved or sent.` }); };
+  const rehearse = () => { markRehearsed(c.id); onClose(); toast({ text: 'Rehearsal done. Nothing was saved or sent.' }); };
   return (
     <Dialog title="Authorize advertising spend" onClose={onClose} wide
       actions={<><Button variant="text" onClick={onClose}>Not now</Button>{c.isSample
-        ? <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} onClick={rehearse}>Authorize {money(c.maxSpendCents, cur)} max spend (rehearsal)</Button>
+        ? <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} onClick={rehearse}>Rehearse authorizing {money(c.maxSpendCents, cur)}</Button>
         : <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} loading={m.isPending} onClick={() => m.mutate()}>Authorize {money(c.maxSpendCents, cur)} max spend</Button>}</>}>
       <div className="stack lg">
         {c.isSample && <Notice tone="warning" title="Sample project.">This is the same screen you will confirm for a real campaign. Here the button only rehearses it: nothing is saved, published or spent.</Notice>}

@@ -81,7 +81,7 @@ export interface Group { id: string; name: string; nameLocked: boolean; confiden
 export function GroupCard({ g, onOpen, rank }: { g: Group; onOpen: () => void; rank?: number }) {
   const m = g.representative?.media[0];
   return (
-    <button onClick={onOpen} className="card hover-card" style={{ all: 'unset', boxSizing: 'border-box', cursor: 'pointer', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--surface-c-lowest)', border: '1px solid var(--outline-variant)', borderRadius: 'var(--r-lg)' }} aria-label={`Open product group ${g.name}`}>
+    <button onClick={onOpen} className="card hover-card group-card" style={{ all: 'unset', boxSizing: 'border-box', cursor: 'pointer', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--surface-c-lowest)', border: '1px solid var(--outline-variant)', borderRadius: 'var(--r-lg)' }} aria-label={`Open product group ${g.name}`}>
       <div className="media ratio-43" style={{ borderRadius: 0 }}>
         {m ? <img src={m.url} alt="" loading="lazy" /> : null}
         <div className="overlay">{g.isSample && <SampleBadge />}{rank !== undefined && <Badge>#{rank}</Badge>}</div>
@@ -89,7 +89,7 @@ export function GroupCard({ g, onOpen, rank }: { g: Group; onOpen: () => void; r
       <div className="card-body stack sm" style={{ padding: 16 }}>
         <div className="row between top"><b className="clamp2" style={{ font: 'var(--t-title-s)' }}>{g.name}</b><span className="score" title={g.score.disclaimer}>{g.score.score ?? '—'}<small>/100</small></span></div>
         <div className="row wrap small muted" style={{ gap: 12 }}>
-          <span className="row" style={{ gap: 4 }}><Layers size={14} aria-hidden />{g.adIds.length} ads</span>
+          <span className="row" style={{ gap: 4 }}><Layers size={14} aria-hidden />{g.adIds.length} ad{g.adIds.length === 1 ? '' : 's'}</span>
           <span>{g.advertisers.length} advertiser{g.advertisers.length === 1 ? '' : 's'}</span>
           <span>{g.platforms.map(p => PLATFORM[p] ?? p).join(' · ')}</span>
         </div>
@@ -163,14 +163,21 @@ export function SearchPanel({ onDone, sampleOnly }: { onDone?: () => void; sampl
   const [countries, setCountries] = useState<string[]>(['DE', 'FR']);
   const [active, setActive] = useState<'active' | 'all'>('all');
   const [notes, setNotes] = useState<string[]>([]);
+  const [more, setMore] = useState(false);
+  const [f, setF] = useState({ languages: '', dateFrom: '', dateTo: '', mediaType: 'all', advertiser: '' });
   const qc = useQueryClient();
   const toast = useToast();
   const onError = useErrorToast();
   const list = (providers.data ?? []).filter(p => !sampleOnly || p.id === 'sample');
-  const current = provider || list.find(p => p.connected && p.id !== 'sample')?.id || list[0]?.id || 'sample';
+  const current = provider || list.find(p => p.connected && p.id !== 'sample')?.id || list.find(p => p.id === 'sample')?.id || list[0]?.id || 'sample';
   const info = list.find(p => p.id === current);
   const m = useMutation({
-    mutationFn: () => post('/api/discover/search', { provider: current, q, countries, activeStatus: active }),
+    mutationFn: () => post('/api/discover/search', {
+      provider: current, q, countries, activeStatus: active,
+      ...(f.languages.trim() ? { languages: f.languages.toLowerCase().split(/[\s,]+/).filter(x => /^[a-z]{2}$/.test(x)) } : {}),
+      ...(f.dateFrom ? { dateFrom: f.dateFrom } : {}), ...(f.dateTo ? { dateTo: f.dateTo } : {}),
+      ...(f.mediaType !== 'all' ? { mediaType: f.mediaType } : {}), ...(f.advertiser.trim() ? { advertiser: f.advertiser.trim() } : {}),
+    }),
     onSuccess: (r: any) => { setNotes(r.notes ?? []); qc.invalidateQueries({ queryKey: ['groups'] }); qc.invalidateQueries({ queryKey: ['ads'] }); toast({ text: `Saved ${r.ids.length} ads` }); onDone?.(); },
     onError,
   });
@@ -179,7 +186,7 @@ export function SearchPanel({ onDone, sampleOnly }: { onDone?: () => void; sampl
       <div className="row wrap" style={{ gap: 12 }}>
         <div className="field" style={{ width: 200 }}><label htmlFor="sp-prov">Source</label>
           <select id="sp-prov" className="select" value={current} onChange={e => setProvider(e.target.value)} disabled={sampleOnly}>
-            {list.map(p => <option key={p.id} value={p.id}>{p.name}{p.id !== 'sample' && !p.connected ? ' (not connected)' : ''}</option>)}
+            {list.map(p => <option key={p.id} value={p.id}>{p.name}{p.id !== 'sample' && !p.connected ? ' (connect first)' : ''}</option>)}
           </select></div>
         <div className="field grow" style={{ minWidth: 220 }}><label htmlFor="sp-q">Keywords</label><input id="sp-q" className="input" value={q} onChange={e => setQ(e.target.value)} placeholder="e.g. neck fan, sunset lamp" onKeyDown={e => e.key === 'Enter' && m.mutate()} /></div>
         <div className="field" style={{ width: 150 }}><label htmlFor="sp-active">Status</label><select id="sp-active" className="select" value={active} onChange={e => setActive(e.target.value as 'active' | 'all')}><option value="all">All ads</option><option value="active">Active only</option></select></div>
@@ -189,7 +196,18 @@ export function SearchPanel({ onDone, sampleOnly }: { onDone?: () => void; sampl
         <span className="small muted" style={{ marginRight: 4 }}>Countries</span>
         {COUNTRIES.map(c => <button key={c} type="button" className="chip" style={{ height: 28 }} aria-pressed={countries.includes(c)} onClick={() => setCountries(x => x.includes(c) ? x.filter(y => y !== c) : [...x, c])}>{c}</button>)}
       </div>
-      {info && info.id !== 'sample' && !info.connected && <Notice tone="info" title={`${info.name} is not connected.`}>Add its credentials under Integrations to search it. The sample source works without any setup.</Notice>}
+      <div><Button size="sm" variant="text" aria-expanded={more} onClick={() => setMore(x => !x)}>{more ? 'Fewer filters' : 'More filters'}</Button></div>
+      {more && (
+        <div className="row wrap" style={{ gap: 12 }}>
+          <div className="field" style={{ width: 150 }}><label htmlFor="sp-lang">Languages</label><input id="sp-lang" className="input" value={f.languages} placeholder="en, de" onChange={e => setF({ ...f, languages: e.target.value })} /></div>
+          <div className="field" style={{ width: 160 }}><label htmlFor="sp-from">Running since</label><input id="sp-from" type="date" className="input" value={f.dateFrom} onChange={e => setF({ ...f, dateFrom: e.target.value })} /></div>
+          <div className="field" style={{ width: 160 }}><label htmlFor="sp-to">Until</label><input id="sp-to" type="date" className="input" value={f.dateTo} onChange={e => setF({ ...f, dateTo: e.target.value })} /></div>
+          <div className="field" style={{ width: 140 }}><label htmlFor="sp-fmt">Format</label><select id="sp-fmt" className="select" value={f.mediaType} onChange={e => setF({ ...f, mediaType: e.target.value })}><option value="all">Any</option><option value="video">Video</option><option value="image">Image</option></select></div>
+          <div className="field grow" style={{ minWidth: 180 }}><label htmlFor="sp-adv">Advertiser</label><input id="sp-adv" className="input" value={f.advertiser} maxLength={100} onChange={e => setF({ ...f, advertiser: e.target.value })} /></div>
+          <p className="small muted" style={{ flexBasis: '100%', margin: 0 }}>Each ad library supports a different set of filters; ones it does not support are listed under the results. Platform, domain, language and date filters for saved ads are on the Ads tab.</p>
+        </div>
+      )}
+      {info && info.id !== 'sample' && !info.connected && <Notice tone="info" title={`${info.name} is not connected.`}>Add its credentials under <a href="/integrations">Integrations</a> to search it. The sample source works without any setup.</Notice>}
       {info?.limitations?.length > 0 && <div className="small muted row top" style={{ gap: 6 }}><Info size={14} style={{ marginTop: 2 }} aria-hidden /><span>{info.limitations.join(' ')}</span></div>}
       {notes.map((n, i) => <Notice key={i} tone="neutral">{n}</Notice>)}
     </div>
@@ -202,12 +220,12 @@ export function DiscoverBrowser({ onUseGroup, useLabel, sampleOnly, excludeSampl
   references?: string[]; onToggleReference?: (id: string) => void;
 }) {
   const [view, setView] = useState<'groups' | 'grid' | 'table'>('groups');
-  const [filter, setFilter] = useState({ q: '', platform: '', format: '', active: '', sort: 'newest', favorites: false });
+  const [filter, setFilter] = useState({ q: '', platform: '', format: '', active: '', sort: 'newest', favorites: false, advertiser: '', domain: '', language: '', from: '', to: '' });
   const [openAd, setOpenAd] = useState<string | null>(null);
   const [openGroup, setOpenGroup] = useState<Group | null>(null);
   const [showSearch, setShowSearch] = useState(false);
   const groups = useQuery({ queryKey: ['groups', filter.q, excludeSample], queryFn: () => get(`/api/discover/groups?q=${encodeURIComponent(filter.q)}&includeSample=${!excludeSample}`), enabled: view === 'groups' });
-  const params = new URLSearchParams({ q: filter.q, platform: filter.platform, format: filter.format, active: filter.active, sort: filter.sort, favorites: String(filter.favorites), includeSample: String(!excludeSample), limit: '120' });
+  const params = new URLSearchParams({ q: filter.q, platform: filter.platform, format: filter.format, active: filter.active, sort: filter.sort, favorites: String(filter.favorites), includeSample: String(!excludeSample), limit: '120', ...Object.fromEntries((['advertiser', 'domain', 'language', 'from', 'to'] as const).filter(k => filter[k].trim()).map(k => [k, filter[k].trim()])) });
   const ads = useQuery({ queryKey: ['ads', params.toString()], queryFn: () => get(`/api/discover/ads?${params}`), enabled: view !== 'groups' });
   const groupList: Group[] = useMemo(() => (groups.data?.groups ?? []).filter((g: Group) => !sampleOnly || g.isSample), [groups.data, sampleOnly]);
   const adList: Ad[] = (ads.data?.ads ?? []).filter((a: Ad) => !sampleOnly || a.isSample);
@@ -230,6 +248,11 @@ export function DiscoverBrowser({ onUseGroup, useLabel, sampleOnly, excludeSampl
           <select className="select sm" style={{ width: 'auto' }} aria-label="Status" value={filter.active} onChange={e => setFilter(f => ({ ...f, active: e.target.value }))}><option value="">Active and stopped</option><option value="active">Active</option><option value="inactive">Stopped</option></select>
           <select className="select sm" style={{ width: 'auto' }} aria-label="Sort" value={filter.sort} onChange={e => setFilter(f => ({ ...f, sort: e.target.value }))}><option value="newest">Newest</option><option value="longest">Longest running</option><option value="reach">Highest reach</option><option value="advertiser">Advertiser A–Z</option></select>
           <button type="button" className="chip" aria-pressed={filter.favorites} onClick={() => setFilter(f => ({ ...f, favorites: !f.favorites }))}><Star size={14} aria-hidden />Favorites</button>
+          <input className="input sm" style={{ width: 150 }} aria-label="Advertiser" placeholder="Advertiser" value={filter.advertiser} onChange={e => setFilter(f => ({ ...f, advertiser: e.target.value }))} />
+          <input className="input sm" style={{ width: 150 }} aria-label="Landing page domain" placeholder="Domain" value={filter.domain} onChange={e => setFilter(f => ({ ...f, domain: e.target.value }))} />
+          <input className="input sm" style={{ width: 90 }} aria-label="Language code" placeholder="Lang" maxLength={2} value={filter.language} onChange={e => setFilter(f => ({ ...f, language: e.target.value.toLowerCase() }))} />
+          <input className="input sm" type="date" style={{ width: 150 }} aria-label="Seen from" value={filter.from} onChange={e => setFilter(f => ({ ...f, from: e.target.value }))} />
+          <input className="input sm" type="date" style={{ width: 150 }} aria-label="Seen until" value={filter.to} onChange={e => setFilter(f => ({ ...f, to: e.target.value }))} />
         </div>
       )}
 

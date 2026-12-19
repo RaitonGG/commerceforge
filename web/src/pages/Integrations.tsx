@@ -27,7 +27,7 @@ export default function Integrations() {
               {g.items.map((c: any) => (
                 <button key={c.info.id} onClick={() => setOpen(c)} className="card hover-card" style={{ all: 'unset', boxSizing: 'border-box', cursor: 'pointer', padding: 18, border: '1px solid var(--outline-variant)', borderRadius: 16, background: 'var(--surface-c-lowest)', display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div className="row between"><b>{c.info.name}</b><Status value={c.status} /></div>
-                  <span className="small muted clamp2">{c.info.summary}</span>
+                  <span className="small muted">{c.info.summary}</span>
                   <div className="row wrap" style={{ gap: 6 }}><Badge tone={STATUS_INFO[c.info.status]?.tone}>{STATUS_INFO[c.info.status]?.label}</Badge>{c.lastError && <Badge tone="error">Last test failed</Badge>}</div>
                 </button>
               ))}

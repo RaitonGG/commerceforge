@@ -52,7 +52,7 @@ export default function SourceStage({ project: p }: { project: any }) {
     <div>
       <StageIntro title="Source" text={`Supplier offers matched against “${p.product.name}”. Ranking uses match, landed cost, delivery and ratings only — never affiliate status.`} stale={stage.stale}
         actions={primary && d?.economics && !d.economics.result.missing.length ? <Button variant="filled" icon={<ArrowRight size={18} />} onClick={() => nav(`/projects/${p.id}/build`)}>Continue to Build</Button> : undefined} />
-      <div className="split">
+      <div className="split source-split">
         <div className="stack lg">
           <section className="card pad stack">
             <div className="row wrap" style={{ gap: 12, alignItems: 'flex-end' }}>
@@ -69,8 +69,8 @@ export default function SourceStage({ project: p }: { project: any }) {
             <div className="card"><Empty icon={<Truck size={28} />} title="No offers yet">Search a supplier source to compare offers for this product.</Empty></div>
           ) : (
             <section className="card table-wrap">
-              <table className="table">
-                <thead><tr><th>Offer</th><th>Match</th><th className="r">Unit cost</th><th className="r">Shipping</th><th className="r">Landed</th><th>Delivery</th><th className="sticky-end"><span className="sr-only">Choose</span></th></tr></thead>
+              <table className="table offers">
+                <thead><tr><th>Offer</th><th>Match</th><th className="r col-detail">Unit cost</th><th className="r col-detail">Shipping</th><th className="r">Landed</th><th>Delivery</th><th className="sticky-end"><span className="sr-only">Choose</span></th></tr></thead>
                 <tbody>
                   {d.offers.map((o: any, i: number) => (
                     <tr key={o.id} className={o.role === 'primary' ? 'selected' : ''}>
@@ -85,12 +85,12 @@ export default function SourceStage({ project: p }: { project: any }) {
                           </div>
                         </div>
                       </td>
-                      <td><span title={[...o.match.evidence, ...o.match.conflicts].join(' · ')}><Badge tone={MATCH_TONE[o.match.kind as keyof typeof MATCH_TONE]}>{o.match.kind} · {Math.round(o.match.confidence * 100)}%</Badge></span></td>
-                      <td className="r num">{money(o.offer.priceCents, o.offer.currency ?? p.currency)}</td>
-                      <td className="r num">{o.offer.shippingCents === null ? <span className="muted" title="The supplier did not provide shipping for this destination">Not provided</span> : money(o.offer.shippingCents, o.offer.currency ?? p.currency)}</td>
-                      <td className="r num"><b>{o.landedCents === null ? <span className="muted">—</span> : money(o.landedCents, o.offer.currency ?? p.currency)}</b></td>
-                      <td className="small nowrap">{o.offer.deliveryDays ? `${o.offer.deliveryDays.min}–${o.offer.deliveryDays.max} days` : <span className="muted">Not provided</span>}</td>
-                      <td className="sticky-end">
+                      <td data-label="Match"><span title={[...o.match.evidence, ...o.match.conflicts].join(' · ')}><Badge tone={MATCH_TONE[o.match.kind as keyof typeof MATCH_TONE]}>{o.match.kind} · {Math.round(o.match.confidence * 100)}%</Badge></span></td>
+                      <td className="r num col-detail" data-label="Unit cost">{money(o.offer.priceCents, o.offer.currency ?? p.currency)}</td>
+                      <td className="r num col-detail" data-label="Shipping">{o.offer.shippingCents === null ? <span className="muted" title="The supplier did not provide shipping for this destination">Not provided</span> : money(o.offer.shippingCents, o.offer.currency ?? p.currency)}</td>
+                      <td className="r num" data-label="Landed" title={o.landedCents === null ? undefined : `Unit ${money(o.offer.priceCents, o.offer.currency ?? p.currency)} + shipping ${o.offer.shippingCents === null ? 'not provided' : money(o.offer.shippingCents, o.offer.currency ?? p.currency)}`}><b>{o.landedCents === null ? <span className="muted">—</span> : money(o.landedCents, o.offer.currency ?? p.currency)}</b></td>
+                      <td className="small nowrap" data-label="Delivery">{o.offer.deliveryDays ? `${o.offer.deliveryDays.min}–${o.offer.deliveryDays.max} days` : <span className="muted">Not provided</span>}</td>
+                      <td className="sticky-end actions-cell">
                         {o.role === 'primary' ? <Badge tone="primary">Primary</Badge> : o.role === 'backup' ? <div className="row"><Badge>Backup</Badge><Button size="sm" variant="text" onClick={() => select.mutate({ primaryOfferId: o.id, backupOfferId: primary?.id ?? null })}>Make primary</Button></div> :
                           <div className="row"><Button size="sm" variant={primary ? 'outlined' : 'tonal'} aria-label={`Use offer ${i + 1} as primary supplier`} onClick={() => select.mutate({ primaryOfferId: o.id, backupOfferId: primary && primary.id !== o.id ? primary.id : null })}>Use</Button>{primary && <Button size="sm" variant="text" aria-label={`Use offer ${i + 1} as backup supplier`} onClick={() => select.mutate({ primaryOfferId: primary.id, backupOfferId: o.id })}>Backup</Button>}</div>}
                       </td>

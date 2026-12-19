@@ -128,7 +128,8 @@ function useFocusTrap(ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const el = ref.current;
-    const first = el?.querySelector<HTMLElement>('[autofocus], input, textarea, select, button:not([data-close])') ?? el;
+    // Start at the top of the dialog so its title and key figure are read first; [autofocus] opts a field in.
+    const first = el?.querySelector<HTMLElement>('[autofocus]') ?? el;
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Tab' || !el) return;
