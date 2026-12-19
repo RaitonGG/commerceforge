@@ -1,3 +1,4 @@
+import { computeTrend, normAdvertiser } from '../core/trends.js';
 import type { AppCtx } from '../context.js';
 import { now, uid, json, type Row } from '../db/db.js';
 import type { NormalizedAd, AdQuery } from '../providers/types.js';
@@ -151,7 +152,7 @@ export function regroup(ctx: AppCtx, orgId: string) {
 export function groupSignals(ads: AdView[], marginBps: number | null = null): OpportunitySignals {
   const reported = ads.filter(a => a.metrics.likes?.value !== null && a.metrics.likes?.value !== undefined);
   return {
-    distinctAdvertisers: new Set(ads.map(a => a.advertiser).filter(Boolean)).size || null,
+    distinctAdvertisers: new Set(ads.map(a => normAdvertiser(a.advertiser)).filter(Boolean)).size || null,
     creatives: ads.length,
     longestRunDays: ads.length ? Math.max(...ads.map(a => a.platformRunDays ?? a.observedDays)) : null,
     activeShare: ads.some(a => a.active !== null) ? ads.filter(a => a.active === true).length / ads.filter(a => a.active !== null).length : null,
@@ -175,11 +176,65 @@ export function listGroups(ctx: AppCtx, orgId: string, opts: { includeSample?: b
     out.push({
       id: g.id, key: g.group_key, name: g.name, nameLocked: !!g.name_locked, confidence: g.confidence,
       evidence: json(g.evidence, []), conflicts: json(g.conflicts, []), representative: rep, adIds: ads.map(a => a.id),
-      advertisers: [...new Set(ads.map(a => a.advertiser).filter(Boolean))], platforms: [...new Set(ads.map(a => a.platform))],
+      advertisers: [...new Map(ads.filter(a => normAdvertiser(a.advertiser)).map(a => [normAdvertiser(a.advertiser), a.advertiser!.trim()])).values()], platforms: [...new Set(ads.map(a => a.platform))],
       isSample: ads.every(a => a.isSample), signals, score: score(signals, opts.weights ?? DEFAULT_WEIGHTS),
+      trend: computeTrend(ads, ctx.now()),
     });
   }
   return out.sort((a, b) => (b.score.score ?? -1) - (a.score.score ?? -1) || b.adIds.length - a.adIds.length);
+}
+
+/**
+ * Stores behind the ads: one row per advertiser, with the products (groups)
+ * they advertise. Counts only what the ad libraries returned.
+ */
+export function listStores(ctx: AppCtx, orgId: string, opts: { includeSample?: boolean } = {}) {
+  const groups = listGroups(ctx, orgId, { includeSample: opts.includeSample });
+  const groupOf = new Map<string, { id: string; name: string }>();
+  for (const g of groups) for (const id of g.adIds) groupOf.set(id, { id: g.id, name: g.name });
+  const rows = ctx.db.all<AdRow>('SELECT * FROM ads WHERE org_id = ?', orgId).filter(r => opts.includeSample || !r.is_sample);
+  const by = new Map<string, AdView[]>();
+  for (const r of rows) {
+    const a = adView(ctx, r);
+    if (!a.advertiser) continue;
+    const k = normAdvertiser(a.advertiser);
+    if (!k) continue;
+    by.set(k, [...(by.get(k) ?? []), a]);
+  }
+  const nowMs = ctx.now().getTime();
+  const out = [...by.values()].map(ads => {
+    const products = new Map<string, { id: string; name: string; ads: number }>();
+    for (const a of ads) {
+      const g = groupOf.get(a.id);
+      if (!g) continue;
+      const cur = products.get(g.id) ?? { ...g, ads: 0 };
+      cur.ads++;
+      products.set(g.id, cur);
+    }
+    const known = ads.filter(a => a.active !== null);
+    const starts = ads.map(a => a.platformStart).filter((d): d is string => !!d).map(d => Date.parse(d)).filter(t => Number.isFinite(t) && t <= nowMs);
+    return {
+      name: mostCommon(ads.map(a => a.advertiser!.trim())),
+      url: ads.find(a => a.advertiserUrl)?.advertiserUrl ?? null,
+      domains: [...new Set(ads.map(a => a.landingDomain).filter(Boolean))] as string[],
+      platforms: [...new Set(ads.map(a => a.platform))],
+      ads: ads.length,
+      activeAds: known.length ? known.filter(a => a.active).length : null,
+      longestRunDays: Math.max(...ads.map(a => a.platformRunDays ?? a.observedDays)),
+      startedLast14: starts.length ? starts.filter(t => nowMs - t < 14 * 86_400_000).length : null,
+      latestStart: starts.length ? new Date(Math.max(...starts)).toISOString() : null,
+      products: [...products.values()].sort((a, b) => b.ads - a.ads),
+      thumb: (ads.map(a => (a.media as { url?: string }[])[0]?.url).find(Boolean)) ?? null,
+      isSample: ads.every(a => a.isSample),
+    };
+  });
+  return out.sort((a, b) => b.products.length - a.products.length || b.ads - a.ads || a.name.localeCompare(b.name));
+}
+
+function mostCommon(xs: string[]) {
+  const c = new Map<string, number>();
+  for (const x of xs) c.set(x, (c.get(x) ?? 0) + 1);
+  return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
 }
 
 export function getGroup(ctx: AppCtx, orgId: string, id: string) {

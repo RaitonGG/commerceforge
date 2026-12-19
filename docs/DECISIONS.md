@@ -76,3 +76,11 @@ The first checkout of a plan creates its Stripe product and price, found again l
 - Country location IDs come from `GET /search/region/` for the ad account; the old hand-typed JSON still wins when present.
 - From 1 January 2027 TikTok stops creating non-Search Sales campaigns on `/campaign/create/` and `/adgroup/create/`. Website conversions now use `smart_plus/campaign/create/` (WEBSITE, lifetime cap, CBO off, DISABLE) and `smart_plus/adgroup/create/` (CONVERT on the pixel's SHOPPING event, daily budget, DISABLE), with the Smart+ status and budget endpoints. Traffic, Reach and Video views stay on the classic endpoints.
 - Field names come from TikTok's API reference, read 2026-12-19. Nothing has run against a live TikTok account yet.
+
+## Research tools in Discover, after AutoDS (2026-12-19)
+- The owner asked for AutoDS's best product-research tools inside step 1. The ideas came from AutoDS's public feature pages (a trending feed, filters by profit and trend, competitors' top sellers, an ads spy). We built our own versions; no AutoDS code, text or data was copied. REA (github.com/morluto/rea) was not installed: its setup rewrites the agent's config.
+- Discover now opens on **Trending**. Each product shows a 12-week chart of ads launched per week, plus a tag: New (first ad under 14 days old), Rising (2+ ads in the last 14 days and more than the 14 days before), Cooling (none in 14 days and none still running, or none in 28 days), otherwise Steady. A product with no dated ads gets no chart and no tag, and sorts last. The tags count stores launching ads, not units sold (`server/src/core/trends.ts`).
+- Competition comes from distinct stores: 1–2 few, 3–5 some, 6+ many. Quick picks and filters cover trend, stores, platform, run time and still running.
+- **Stores** lists the advertisers behind saved ads, with their products, ads, running ads, longest run and launches in the last 14 days (`GET /api/discover/stores`).
+- The product drawer has a **quick profit check**, using the same math as step 2 (`/api/economics/preview`). It counts only price, supplier price, shipping and card fees, and says what it leaves out.
+- Four fictional sample ads were added, so the demo shows rising products.

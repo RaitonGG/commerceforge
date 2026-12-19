@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppCtx } from '../context.js';
 import { now, uid, json } from '../db/db.js';
-import { searchProvider, listAds, listGroups, getAd, adView, getGroup, groupAdIds, setOverride, pinGroup, regroup, type ListFilters } from '../services/discover.js';
+import { searchProvider, listAds, listGroups, listStores, getAd, adView, getGroup, groupAdIds, setOverride, pinGroup, regroup, type ListFilters } from '../services/discover.js';
 import { ADS_PROVIDERS } from '../providers/registry.js';
 import { isConnected } from '../services/connections.js';
 import { DEFAULT_WEIGHTS, SIGNAL_LABELS } from '../core/opportunity.js';
@@ -85,6 +85,11 @@ export function registerDiscoverRoutes(app: FastifyInstance, ctx: AppCtx) {
     const q = req.query as Record<string, string>;
     const s = settings(org(req));
     return { groups: listGroups(ctx, org(req), { includeSample: q.includeSample === undefined ? ctx.cfg.sampleMode : q.includeSample !== 'false', weights: s.discover?.weights ?? DEFAULT_WEIGHTS, q: q.q }), weights: s.discover?.weights ?? DEFAULT_WEIGHTS, defaults: DEFAULT_WEIGHTS, labels: SIGNAL_LABELS };
+  });
+
+  app.get('/api/discover/stores', async (req) => {
+    const q = req.query as Record<string, string>;
+    return { stores: listStores(ctx, org(req), { includeSample: q.includeSample === undefined ? ctx.cfg.sampleMode : q.includeSample !== 'false' }) };
   });
 
   app.put('/api/discover/weights', async (req) => {

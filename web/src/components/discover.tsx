@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, LayoutGrid, Rows3, Boxes, Star, ExternalLink, Play, Layers, Info, ArrowRight, Check, RefreshCw, SlidersHorizontal, ChevronDown, X } from 'lucide-react';
+import { TrendingUp, Store, Search, LayoutGrid, Rows3, Boxes, Star, ExternalLink, Play, Layers, Info, ArrowRight, Check, RefreshCw, SlidersHorizontal, ChevronDown, X } from 'lucide-react';
 import { get, post, patch } from '../lib/api';
 import { Button, Badge, SampleBadge, Metric, Drawer, Empty, Notice, Skeleton, Segmented, Status, Prov, useErrorToast, useToast, Meter, Dialog } from './ui';
 import { compact, date } from '../lib/format';
+import { TrendingBoard, TrendSummary, ResearchBar, StoresView, TrendPanel, QuickProfit, MomentumTag, Sparkline, applyResearch, NO_FILTER, type Trend, type ResearchFilter } from './research';
 
 export interface Ad {
   id: string; provider: string; platform: string; advertiser: string | null; advertiserUrl: string | null; body: string | null; headline: string | null; cta: string | null;
@@ -76,7 +77,7 @@ export function AdDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-export interface Group { id: string; name: string; nameLocked: boolean; confidence: number; evidence: { kind: string; detail: string; weight: number }[]; conflicts: string[]; representative: Ad; adIds: string[]; advertisers: string[]; platforms: string[]; isSample: boolean; signals: Record<string, number | null>; score: { score: number | null; parts: { key: string; label: string; raw: number | null; normalized: number | null; weight: number; points: number }[]; skipped: string[]; disclaimer: string } }
+export interface Group { id: string; name: string; nameLocked: boolean; confidence: number; evidence: { kind: string; detail: string; weight: number }[]; conflicts: string[]; representative: Ad; adIds: string[]; advertisers: string[]; platforms: string[]; isSample: boolean; signals: Record<string, number | null>; score: { score: number | null; parts: { key: string; label: string; raw: number | null; normalized: number | null; weight: number; points: number }[]; skipped: string[]; disclaimer: string }; trend?: Trend }
 
 export function GroupCard({ g, onOpen, rank }: { g: Group; onOpen: () => void; rank?: number }) {
   const m = g.representative?.media[0];
@@ -93,6 +94,7 @@ export function GroupCard({ g, onOpen, rank }: { g: Group; onOpen: () => void; r
           <span>{g.advertisers.length} advertiser{g.advertisers.length === 1 ? '' : 's'}</span>
           <span>{g.platforms.map(p => PLATFORM[p] ?? p).join(' · ')}</span>
         </div>
+        <div className="row between" style={{ gap: 8 }}><MomentumTag t={g.trend} /><Sparkline t={g.trend} width={110} height={22} /></div>
         <Meter value={g.score.score ?? 0} label="Opportunity score" />
         {g.conflicts.length > 0 && <span className="small qa-warn">Check grouping: {g.conflicts[0]}</span>}
       </div>
@@ -106,11 +108,12 @@ export function GroupDrawer({ g, onClose, onUse, useLabel, onOpenAd }: { g: Grou
   const [name, setName] = useState(g.name);
   const qc = useQueryClient();
   const onError = useErrorToast();
-  const rename = useMutation({ mutationFn: () => patch(`/api/discover/groups/${g.id}`, { name }), onSuccess: () => { setRenaming(false); qc.invalidateQueries({ queryKey: ['groups'] }); }, onError });
+  const rename = useMutation({ mutationFn: () => patch(`/api/discover/groups/${g.id}`, { name }), onSuccess: () => { setRenaming(false); qc.invalidateQueries({ queryKey: ['groups'] }); qc.invalidateQueries({ queryKey: ['stores'] }); }, onError });
   return (
     <Drawer title={g.name} onClose={onClose} actions={onUse && <Button variant="filled" size="sm" icon={<ArrowRight size={16} />} onClick={() => onUse(g)}>{useLabel ?? 'Use this product'}</Button>}>
       <div className="stack lg">
         {g.isSample && <Notice tone="warning" title="Sample data.">A fictional product group for the guided demo.</Notice>}
+        <TrendPanel t={g.trend} />
         <section className="card flat pad stack">
           <div className="row between"><span className="eyebrow">Opportunity score</span><span className="score" style={{ font: 'var(--t-headline)' }}>{g.score.score ?? '—'}<small>/100</small></span></div>
           <p className="small muted" style={{ margin: 0 }}>{g.score.disclaimer}</p>
@@ -123,6 +126,7 @@ export function GroupDrawer({ g, onClose, onUse, useLabel, onOpenAd }: { g: Grou
             ))}
           </div>
         </section>
+        <QuickProfit />
         <section className="stack sm">
           <div className="row between"><h3 className="section-title" style={{ margin: 0 }}>Why these ads are grouped</h3><Badge tone={g.confidence >= 0.8 ? 'success' : g.confidence >= 0.6 ? 'info' : 'warning'}>{Math.round(g.confidence * 100)}% confidence</Badge></div>
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{g.evidence.map((e, i) => <li key={i}>{e.detail}</li>)}</ul>
@@ -204,7 +208,7 @@ export function SearchPanel({ onDone, sampleOnly, onEnterProduct }: { onDone?: (
     onSuccess: (r: any) => {
       const n = r.ids.length;
       if (n === 0) { setNotes([`No ads matched${q ? ` “${q}”` : ''} in ${info?.name ?? 'this source'}. Nothing was saved; try other keywords, countries or filters.`, ...(r.notes ?? [])]); return; }
-      setNotes(r.notes ?? []); qc.invalidateQueries({ queryKey: ['groups'] }); qc.invalidateQueries({ queryKey: ['ads'] }); qc.invalidateQueries({ queryKey: ['ad-providers'] }); toast({ text: `Saved ${n} ad${n === 1 ? '' : 's'}${q ? ` for “${q}”` : ''}` }); onDone?.();
+      setNotes(r.notes ?? []); qc.invalidateQueries({ queryKey: ['groups'] }); qc.invalidateQueries({ queryKey: ['stores'] }); qc.invalidateQueries({ queryKey: ['ads'] }); qc.invalidateQueries({ queryKey: ['ad-providers'] }); toast({ text: `Saved ${n} ad${n === 1 ? '' : 's'}${q ? ` for “${q}”` : ''}` }); onDone?.();
     },
     // The panel below explains a failed search in full, so only unexpected errors become a toast.
     onError: (e: any) => { qc.invalidateQueries({ queryKey: ['ad-providers'] }); if (!/facebook\.com\/ID/.test(String(e?.message))) onError(e); },
@@ -248,30 +252,34 @@ export function DiscoverBrowser({ onUseGroup, useLabel, sampleOnly, excludeSampl
   onUseGroup?: (g: Group) => void; useLabel?: string; sampleOnly?: boolean; excludeSample?: boolean; onEnterProduct?: () => void; searchOpen?: boolean;
   references?: string[]; onToggleReference?: (id: string) => void;
 }) {
-  const [view, setView] = useState<'groups' | 'grid' | 'table'>('groups');
+  const [view, setView] = useState<'trending' | 'groups' | 'stores' | 'grid' | 'table'>('trending');
+  const [research, setResearch] = useState<ResearchFilter>(NO_FILTER);
   const [filter, setFilter] = useState({ q: '', platform: '', format: '', active: '', sort: 'newest', favorites: false, advertiser: '', domain: '', language: '', from: '', to: '' });
   const [openAd, setOpenAd] = useState<string | null>(null);
   const [openGroup, setOpenGroup] = useState<Group | null>(null);
   const [showSearch, setShowSearch] = useState(!!searchOpen);
   const adProviders = useQuery({ queryKey: ['ad-providers'], queryFn: () => get<any[]>('/api/discover/providers') });
   const sampleOffered = (adProviders.data ?? []).some(p => p.id === 'sample' && p.available !== false);
-  const groups = useQuery({ queryKey: ['groups', filter.q, excludeSample], queryFn: () => get(`/api/discover/groups?q=${encodeURIComponent(filter.q)}${excludeSample ? '&includeSample=false' : ''}`), enabled: view === 'groups' });
+  const groups = useQuery({ queryKey: ['groups', filter.q, excludeSample], queryFn: () => get(`/api/discover/groups?q=${encodeURIComponent(filter.q)}${excludeSample ? '&includeSample=false' : ''}`), enabled: view === 'groups' || view === 'trending' || view === 'stores' });
   const params = new URLSearchParams({ q: filter.q, platform: filter.platform, format: filter.format, active: filter.active, sort: filter.sort, favorites: String(filter.favorites), limit: '120', ...(excludeSample ? { includeSample: 'false' } : {}), ...Object.fromEntries((['advertiser', 'domain', 'language', 'from', 'to'] as const).filter(k => filter[k].trim()).map(k => [k, filter[k].trim()])) });
-  const ads = useQuery({ queryKey: ['ads', params.toString()], queryFn: () => get(`/api/discover/ads?${params}`), enabled: view !== 'groups' });
+  const ads = useQuery({ queryKey: ['ads', params.toString()], queryFn: () => get(`/api/discover/ads?${params}`), enabled: view === 'grid' || view === 'table' });
   const groupList: Group[] = useMemo(() => (groups.data?.groups ?? []).filter((g: Group) => !sampleOnly || g.isSample), [groups.data, sampleOnly]);
+  const researched = useMemo(() => applyResearch(groupList, research), [groupList, research]);
+  const groupView = view === 'groups' || view === 'trending' || view === 'stores';
   const adList: Ad[] = (ads.data?.ads ?? []).filter((a: Ad) => !sampleOnly || a.isSample);
-  const empty = view === 'groups' ? !groups.isLoading && groupList.length === 0 && !filter.q : !ads.isLoading && adList.length === 0 && !filter.q;
+  const empty = groupView ? !groups.isLoading && groupList.length === 0 && !filter.q : !ads.isLoading && adList.length === 0 && !filter.q;
   return (
     <div className="stack lg">
       <div className="row wrap between" style={{ gap: 12 }}>
-        <Segmented label="View" value={view} onChange={setView} options={[{ value: 'groups', label: 'Products', icon: <Boxes size={16} /> }, { value: 'grid', label: 'Ads', icon: <LayoutGrid size={16} /> }, { value: 'table', label: 'Table', icon: <Rows3 size={16} /> }]} />
+        <Segmented label="View" value={view} onChange={setView} options={[{ value: 'trending', label: 'Trending', icon: <TrendingUp size={16} /> }, { value: 'groups', label: 'Products', icon: <Boxes size={16} /> }, { value: 'stores', label: 'Stores', icon: <Store size={16} /> }, { value: 'grid', label: 'Ads', icon: <LayoutGrid size={16} /> }, { value: 'table', label: 'Table', icon: <Rows3 size={16} /> }]} />
         <div className="row wrap" style={{ gap: 8 }}>
           <div className="search" style={{ width: 260 }}><Search size={18} aria-hidden /><input className="input sm" placeholder="Filter saved results" aria-label="Filter saved results" value={filter.q} onChange={e => setFilter(f => ({ ...f, q: e.target.value }))} /></div>
           <Button variant={showSearch ? 'tonal' : 'outlined'} size="sm" icon={showSearch ? <X size={16} /> : <RefreshCw size={16} />} onClick={() => setShowSearch(s => !s)}>{showSearch ? 'Close' : 'New search'}</Button>
         </div>
       </div>
       {showSearch && <SearchPanel sampleOnly={sampleOnly} onEnterProduct={onEnterProduct} onDone={() => setShowSearch(false)} />}
-      {view !== 'groups' && (
+      {!empty && (view === 'trending' || view === 'groups') && <>{view === 'trending' && <TrendSummary groups={groupList} f={research} setF={setResearch} />}<ResearchBar f={research} setF={setResearch} groups={groupList} /></>}
+      {!groupView && (
         <div className="row wrap" style={{ gap: 8 }}>
           <SlidersHorizontal size={16} className="muted" aria-hidden />
           <select className="select sm" style={{ width: 'auto' }} aria-label="Platform" value={filter.platform} onChange={e => setFilter(f => ({ ...f, platform: e.target.value }))}><option value="">All platforms</option><option value="meta">Meta</option><option value="tiktok">TikTok</option></select>
@@ -289,9 +297,15 @@ export function DiscoverBrowser({ onUseGroup, useLabel, sampleOnly, excludeSampl
 
       {empty ? (
         <div className="card"><Empty icon={<Search size={28} />} title="No ads saved yet" action={<Button variant="filled" onClick={() => setShowSearch(true)}>Search ads</Button>}>{sampleOffered ? 'Search a connected ad library, or use the sample source to try the flow.' : 'Connect an ad library under Integrations, then search it.'} Results are saved, grouped into products and scored.</Empty></div>
+      ) : view === 'trending' ? (
+        groups.isLoading ? <div className="stack">{[0, 1, 2, 3].map(i => <Skeleton key={i} h={76} r={12} />)}</div> :
+          <TrendingBoard groups={researched} onOpen={setOpenGroup} />
+      ) : view === 'stores' ? (
+        <StoresView excludeSample={excludeSample} sampleOnly={sampleOnly} q={filter.q} onOpenGroup={id => { const g = groupList.find(x => x.id === id); if (g) setOpenGroup(g); }} />
       ) : view === 'groups' ? (
         groups.isLoading ? <div className="grid auto">{[0, 1, 2, 3].map(i => <Skeleton key={i} h={300} r={16} />)}</div> :
-          <div className="grid auto">{groupList.map((g, i) => <GroupCard key={g.id} g={g} rank={i + 1} onOpen={() => setOpenGroup(g)} />)}</div>
+          researched.length ? <div className="grid auto">{researched.map((g, i) => <GroupCard key={g.id} g={g} rank={i + 1} onOpen={() => setOpenGroup(g)} />)}</div>
+            : <div className="card"><Empty icon={<Boxes size={28} />} title="Nothing matches these filters">Clear a filter or run a new search.</Empty></div>
       ) : view === 'grid' ? (
         ads.isLoading ? <div className="grid auto-s">{[0, 1, 2, 3, 4, 5].map(i => <Skeleton key={i} h={280} r={16} />)}</div> :
           <div className="grid auto-s">{adList.map(a => <AdCard key={a.id} ad={a} onOpen={() => setOpenAd(a.id)} selected={references?.includes(a.id)} onToggle={onToggleReference ? () => onToggleReference(a.id) : undefined} />)}</div>
