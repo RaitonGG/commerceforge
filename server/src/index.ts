@@ -5,6 +5,8 @@ import { JobQueue } from './jobs/queue.js';
 import { defaultFetch, privateFetch, type AppCtx } from './context.js';
 import { buildApp } from './app.js';
 
+// Files this process creates (database, uploads, secret key) are readable by its own user only.
+process.umask(0o077);
 const cfg = loadConfig();
 mkdirSync(cfg.dataDir, { recursive: true });
 const db = new Db(cfg.dbPath);

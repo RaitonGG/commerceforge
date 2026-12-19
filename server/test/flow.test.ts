@@ -113,8 +113,13 @@ describe('real project: authorization gate over HTTP', () => {
   let t: Awaited<ReturnType<typeof makeApp>>;
   let owner: Client;
   const calls: string[] = [];
+  const posts: { url: string; body: URLSearchParams }[] = [];
   let n = 0;
-  const metaStub: FetchImpl = async (url) => { calls.push(url); return { status: 200, text: JSON.stringify({ id: `obj_${++n}` }) }; };
+  const metaStub: FetchImpl = async (url, init) => {
+    calls.push(url);
+    if (init?.body) posts.push({ url, body: new URLSearchParams(String(init.body)) });
+    return { status: 200, text: JSON.stringify({ id: `obj_${++n}` }) };
+  };
 
   beforeAll(async () => { t = await makeApp({ fetch: metaStub, cfg: { devAllowLive: true } }); owner = new Client(t.app); await owner.signup(); });
   afterAll(async () => { await t.close(); });
@@ -169,6 +174,12 @@ describe('real project: authorization gate over HTTP', () => {
     expect(pubs).toHaveLength(1);
     const campaignsCreated = calls.filter(u => u.endsWith('/campaigns'));
     expect(campaignsCreated).toHaveLength(1);
+    // Meta receives the authorized maximum as a hard lifetime budget, and every object is created paused.
+    const adset = posts.find(p => p.url.endsWith('/adsets'))!;
+    expect(adset.body.get('lifetime_budget')).toBe(String(v2.maxSpendCents));
+    expect(adset.body.get('daily_budget')).toBeNull();
+    for (const p of posts.filter(p => /\/(campaigns|adsets|ads)$/.test(p.url))) expect(p.body.get('status')).toBe('PAUSED');
+    expect(posts.find(p => p.url.endsWith('/campaigns'))!.body.get('access_token')).toBe('test-token-not-real');
     // spend cap sent to Meta equals the authorized maximum
     const view = (await owner.get(`/api/campaigns/${campaignId}`.replace('/api/campaigns/', `/api/projects/${(t.ctx.db.get<{ project_id: string }>('SELECT project_id FROM campaigns WHERE id = ?', campaignId))!.project_id}/launch?`))).data;
     expect(view.campaigns[0].status).toBe('published');

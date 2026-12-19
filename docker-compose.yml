@@ -1,0 +1,13 @@
+# Self-hosted CommerceForge. Copy .env.example to .env, set PUBLIC_URL, then: docker compose up -d
+services:
+  commerceforge:
+    build: .
+    image: commerceforge:local
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:8787:8787" # put a TLS reverse proxy (Caddy, nginx, Traefik) in front for public access
+    volumes:
+      - commerceforge-data:/data # database, uploads, rendered videos and the generated secret key
+volumes:
+  commerceforge-data:

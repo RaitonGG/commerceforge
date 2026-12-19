@@ -1,0 +1,48 @@
+# Decisions
+
+Each row: what was decided, why, and how to undo it.
+
+## Rebuild instead of extending the beta
+
+The beta (`OpenBot/Shared/company/products/dropshipping-research`) is a 155-line Python standard-library server with one HTML page: a manual shortlist of products and supplier rows, a CSV export, an empty SQLite file and 77 lines of tests. It has no ad search, supplier API, store, creative or campaign code, no accounts and no license file. Its good ideas were kept: separate currencies are never mixed, missing costs block the margin calculation, and an explicit 0 means a known zero. The beta folder was read only and left untouched.
+
+CommerceForge is a new codebase in TypeScript on Node 22: one language across server and browser, a built-in SQLite driver (`node:sqlite`, no native build step), and a single container to self-host.
+
+## Single process, SQLite, DB-backed jobs
+
+Self-hosters get one container and one volume. Jobs (ad search, generation, publish) run from a leased SQLite table with idempotency keys and retries, so a restart never loses or doubles work. To scale out later, the job table and `Db` class are the two seams to replace (Postgres + a worker process).
+
+## Spend authorization is enforced on the server, per configuration
+
+The browser cannot publish: the server checks the state machine, the configuration hash and the exact maximum. Meta receives that maximum as a hard lifetime budget, TikTok as a total campaign budget. Development and test servers refuse live publishing unless `ALLOW_LIVE_PUBLISH=true`; sample projects never publish.
+
+## Templates before AI
+
+Every generator has a deterministic template path, so the product works with no AI key and no data leaves the server by default. AI providers are opt-in, need a consent switch, and their output must pass the same schema and claim checks.
+
+## Video in the browser
+
+The built-in composer renders WebM with Canvas + MediaRecorder. No server-side ffmpeg, no paid video API, no upload of user media to third parties. Trade-off: rendering runs in real time and needs the tab visible; WebM is accepted by Meta and TikTok uploads but some tools prefer MP4.
+
+## No exchange rates
+
+Supplier prices in another currency are shown but never converted. The user enters the cost in the project currency at the rate their card actually charges. A guessed rate would make the break-even numbers look exact when they are not.
+
+## Sample project lives in its own project
+
+The sample is a normal project flagged `is_sample`, with fictional ads, suppliers and art drawn in code. Every screen labels it, and the authorization and publish paths refuse it on the server.
+
+## Defaults owners may want to change
+
+| Default | Where | Why |
+|---|---|---|
+| Suggested price = landed cost × 3, rounded to .99 | `core/economics.ts` | Common starting point; always editable and marked "Estimate". |
+| Assumed CPA = 35% of price | `routes/source.ts` | Placeholder so "after ads" shows something; marked "Estimate". |
+| First test budget = break-even CPA ÷ 5 per day, 7 days | `routes/launch.ts` | Small, bounded first test. |
+| Maximum campaign length 90 days | `core/campaign.ts` | Keeps every authorization bounded. |
+| Hosted plan limits | `config/plans.json` | Configurable. |
+
+## Open for the owner
+
+- **License.** Not chosen. No LICENSE file is included; nothing was changed.
+- **Publishing the repository** to GitHub, enrolling in referral programs, and connecting live ad accounts are left to the owner.

@@ -38,11 +38,20 @@ async function metaCall(ctx: ProviderContext, method: 'GET' | 'POST', path: stri
 const isoStart = (d: string) => `${d}T00:00:00+0000`;
 const isoEnd = (d: string) => `${d}T23:59:59+0000`;
 
+/** TikTok targets fixed age bands; keep every band that overlaps the chosen range. */
+export function tiktokAgeGroups(min: number, max: number): string[] {
+  const bands: [string, number, number][] = [['AGE_18_24', 18, 24], ['AGE_25_34', 25, 34], ['AGE_35_44', 35, 44], ['AGE_45_54', 45, 54], ['AGE_55_100', 55, 100]];
+  return bands.filter(([, lo, hi]) => hi >= min && lo <= max).map(([id]) => id);
+}
+
+/** Meta documents a campaign spend cap minimum of roughly US$100 equivalent, in minor units. */
+const META_MIN_SPEND_CAP = 10000;
+
 export const metaAds: CampaignAdapter = {
   info: {
     id: 'meta_ads', name: 'Meta Ads', category: 'campaigns', status: 'implemented_unverified',
     summary: 'Creates campaigns, ad sets and ads in your Meta ad account through the Marketing API.',
-    capabilities: ['Campaign with spend cap', 'Ad set with daily budget, schedule, countries and ages', 'Ad from an existing creative', 'Pause and resume', 'Budget change', 'Insights: spend, impressions, clicks, CTR, CPC, purchases, ROAS'],
+    capabilities: ['Ad set with a lifetime budget equal to your authorized maximum, schedule, countries and ages', 'Campaign spend cap from US$100 equivalent', 'Ad from an existing creative', 'Pause and resume', 'Budget change', 'Insights: spend, impressions, clicks, CTR, CPC, purchases, ROAS'],
     unsupported: ['Special ad categories (housing, credit, employment, politics)', 'Detailed interest targeting', 'Uploading video files (use a creative ID or host the file)'],
     credentials: [
       { key: 'accessToken', label: 'System user or user access token', secret: true, help: 'Needs ads_management permission.' },
@@ -52,7 +61,7 @@ export const metaAds: CampaignAdapter = {
       { key: 'apiVersion', label: 'Graph API version', secret: false, optional: true, placeholder: 'v27.0' },
     ],
     approvals: ['Meta app with ads_management (Advanced Access needs App Review for accounts you do not own)', 'An ad account with a payment method you control'],
-    limitations: ['Created objects start PAUSED; CommerceForge activates them only after your authorization.', 'The campaign spend cap is set to your authorized maximum.'],
+    limitations: ['Created objects start PAUSED; CommerceForge activates them only after your authorization.', 'Meta gets a lifetime budget equal to your authorized maximum over the schedule. Meta paces it across the days, so one day can run above or below the daily figure, but the total cannot exceed it.', 'Meta’s campaign spend cap has a minimum of about US$100; below that the lifetime budget is the cap.'],
     costs: 'You pay Meta for ad delivery. CommerceForge never charges ad spend.',
     docsUrl: 'https://developers.facebook.com/docs/marketing-api/reference/ad-account/campaigns/',
     lastVerified: null,
@@ -62,13 +71,14 @@ export const metaAds: CampaignAdapter = {
     const pageId = ctx.credentials?.pageId;
     if (!acct || !pageId) throw new ProviderError('missing_credentials', 'Add the ad account ID and Page ID for Meta.', 'meta_ads');
     const campaign = await metaCall(ctx, 'POST', `${acct}/campaigns`, {
-      name: c.name, objective: c.objective, status: 'PAUSED', special_ad_categories: '[]',
-      spend_cap: String(opts.maxSpendCents), buying_type: 'AUCTION',
+      name: c.name, objective: c.objective, status: 'PAUSED', special_ad_categories: '[]', buying_type: 'AUCTION',
+      ...(opts.maxSpendCents >= META_MIN_SPEND_CAP ? { spend_cap: String(opts.maxSpendCents) } : {}),
     });
     const optimization = c.objective === 'OUTCOME_SALES' && c.pixelId ? 'OFFSITE_CONVERSIONS' : c.objective === 'OUTCOME_AWARENESS' ? 'REACH' : 'LINK_CLICKS';
     const adset = await metaCall(ctx, 'POST', `${acct}/adsets`, {
       name: `${c.name} · ${c.countries.join(',')}`, campaign_id: campaign.id, status: 'PAUSED',
-      daily_budget: String(c.dailyBudgetCents), billing_event: 'IMPRESSIONS', optimization_goal: optimization, bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
+      // A lifetime budget with an end time is a hard total; a daily budget alone is not.
+      lifetime_budget: String(opts.maxSpendCents), billing_event: 'IMPRESSIONS', optimization_goal: optimization, bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
       start_time: isoStart(c.startDate), end_time: isoEnd(c.endDate),
       targeting: JSON.stringify({ geo_locations: { countries: c.countries }, age_min: c.ageMin, age_max: c.ageMax, ...(c.placements === 'feeds' ? { publisher_platforms: ['facebook', 'instagram'], facebook_positions: ['feed'], instagram_positions: ['stream'] } : c.placements === 'stories_reels' ? { publisher_platforms: ['facebook', 'instagram'], facebook_positions: ['story', 'facebook_reels'], instagram_positions: ['story', 'reels'] } : {}) }),
       ...(optimization === 'OFFSITE_CONVERSIONS' ? { promoted_object: JSON.stringify({ pixel_id: c.pixelId, custom_event_type: 'PURCHASE' }) } : {}),
@@ -90,9 +100,9 @@ export const metaAds: CampaignAdapter = {
   async setStatus(ctx, ids, status) {
     await metaCall(ctx, 'POST', ids.campaign, { status: status === 'active' ? 'ACTIVE' : 'PAUSED' });
   },
-  async setDailyBudget(ctx, ids, daily, max) {
-    await metaCall(ctx, 'POST', ids.campaign, { spend_cap: String(max) });
-    await metaCall(ctx, 'POST', ids.adset, { daily_budget: String(daily) });
+  async setDailyBudget(ctx, ids, _daily, max) {
+    await metaCall(ctx, 'POST', ids.adset, { lifetime_budget: String(max) });
+    if (max >= META_MIN_SPEND_CAP) await metaCall(ctx, 'POST', ids.campaign, { spend_cap: String(max) });
   },
   async metrics(ctx, ids): Promise<Record<string, Metric>> {
     const r = await metaCall(ctx, 'GET', `${ids.campaign}/insights`, { date_preset: 'maximum', fields: 'spend,impressions,clicks,ctr,cpc,actions,purchase_roas', action_attribution_windows: '["7d_click","1d_view"]' });
@@ -167,7 +177,7 @@ export const tiktokAds: CampaignAdapter = {
       schedule_start_time: `${c.startDate} 00:00:00`, schedule_end_time: `${c.endDate} 23:59:59`,
       optimization_goal: c.objective === 'WEB_CONVERSIONS' ? 'CONVERT' : c.objective === 'REACH' ? 'REACH' : 'CLICK',
       billing_event: c.objective === 'REACH' ? 'CPM' : 'CPC', pacing: 'PACING_MODE_SMOOTH', placement_type: 'PLACEMENT_TYPE_AUTOMATIC',
-      location_ids: locIds, age_groups: ['AGE_18_24', 'AGE_25_34', 'AGE_35_44', 'AGE_45_54', 'AGE_55_100'], operation_status: 'DISABLE',
+      location_ids: locIds, age_groups: tiktokAgeGroups(c.ageMin, c.ageMax), operation_status: 'DISABLE',
     });
     await ttCall(ctx, 'POST', 'campaign/status/update/', { advertiser_id: adv, campaign_ids: [campaign.campaign_id], operation_status: 'ENABLE' });
     return { externalIds: { campaign: String(campaign.campaign_id), adgroup: String(adgroup.adgroup_id), note: 'Add the video ad in TikTok Ads Manager; the ad group is paused until you do.' } };

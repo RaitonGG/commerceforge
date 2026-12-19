@@ -117,3 +117,12 @@ describe('edit', () => {
     expect(e.config.headline).toBe('New');
   });
 });
+
+describe('TikTok age bands', async () => {
+  const { tiktokAgeGroups } = await import('../src/providers/campaigns/index.js');
+  it('keeps only bands that overlap the chosen ages', () => {
+    expect(tiktokAgeGroups(18, 65)).toEqual(['AGE_18_24', 'AGE_25_34', 'AGE_35_44', 'AGE_45_54', 'AGE_55_100']);
+    expect(tiktokAgeGroups(25, 34)).toEqual(['AGE_25_34']);
+    expect(tiktokAgeGroups(30, 50)).toEqual(['AGE_25_34', 'AGE_35_44', 'AGE_45_54']);
+  });
+});

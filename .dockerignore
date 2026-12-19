@@ -1,0 +1,9 @@
+node_modules
+data
+.100x
+.git
+web/dist
+server/dist
+.env
+*.sqlite3
+coverage
