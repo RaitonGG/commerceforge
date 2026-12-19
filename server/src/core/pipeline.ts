@@ -27,7 +27,7 @@ export interface PipelineSnapshot {
   productName: string | null;
   referenceAds: number;
   productHash: string | null;
-  source: { offers: number; primary: boolean; selectionHash: string | null; economicsComplete: boolean; economicsBasedOn: string | null; };
+  source: { offers: number; primary: boolean; selectionHash: string | null; economicsComplete: boolean; economicsBasedOn: string | null; priceCents?: number | null; currency?: string | null; breakEvenRoas?: number | null; };
   build: { versions: number; approved: boolean; basedOn: string | null; expectedBasis: string | null; published: boolean; };
   create: { concepts: number; approved: number; staleConcepts: number; };
   launch: { campaigns: number; ready: number; authorized: number; live: number; failed: number; staleCampaigns: number; };
@@ -61,7 +61,7 @@ export function derivePipeline(s: PipelineSnapshot): StageView[] {
     ? view('source', 'blocked', 'Finish Discover first.', [], ['Product from Discover'])
     : view('source',
       sourceDone ? (srcStale.length ? 'review' : 'completed') : s.source.offers > 0 ? (s.source.primary ? 'needs_input' : 'review') : 'ready',
-      sourceDone ? 'Primary supplier chosen, economics complete.' : s.source.offers > 0 ? (s.source.primary ? 'Complete the unit economics.' : `${s.source.offers} offers to compare.`) : 'Find suppliers for this product.',
+      sourceDone ? (s.source.priceCents != null && s.source.currency ? `Sells at ${(s.source.priceCents / 100).toFixed(2)} ${s.source.currency}${s.source.breakEvenRoas != null ? `, break-even ROAS ${s.source.breakEvenRoas.toFixed(2)}` : ', no profit at this price'}.` : 'Primary supplier chosen, economics complete.') : s.source.offers > 0 ? (s.source.primary ? 'Complete the unit economics.' : `${s.source.offers} offers to compare.`) : 'Find suppliers for this product.',
       srcStale, sourceDone ? [] : [!s.source.primary ? 'Primary supplier' : '', !s.source.economicsComplete ? 'Complete economics' : ''].filter(Boolean));
 
   const buildStale: string[] = [];

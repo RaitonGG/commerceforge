@@ -329,3 +329,9 @@ button.nav-item { border: 0; background: none; width: 100%; text-align: left; cu
 .device.desktop { box-shadow: var(--shadow-2); margin-top: var(--s2); }
 .stage-intro-row .grow p { max-width: 60ch !important; }
 .stage-intro-row .grow { flex: 1 1 360px; }
+.carried { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s5); }
+.carried ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+.carried li a { display: flex; flex-direction: column; gap: 2px; padding: var(--s3); border-radius: var(--r-md); background: var(--surface-c-low); color: var(--on-surface); text-decoration: none; font: var(--t-body-s); min-height: 100%; }
+.carried li a:hover { background: var(--surface-c); }
+.carried li a span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 767px) { .carried ol { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }

@@ -89,7 +89,8 @@ export function snapshot(ctx: AppCtx, p: ProjectRow): PipelineSnapshot {
   const refs = referenceAdIds(ctx, p.id);
   const sel = selection(ctx, p.id);
   const econ = economicsInputs(ctx, p.id);
-  const econDone = econ ? computeEconomics(econ.inputs).contributionCents !== null : false;
+  const econR = econ ? computeEconomics(econ.inputs) : null;
+  const econDone = econR ? econR.contributionCents !== null : false;
   const store = ctx.db.get<{ current_version: number | null; approved_version: number | null; based_on: string | null; published: string | null }>('SELECT * FROM stores WHERE project_id = ?', p.id);
   const cb = creativeBasis(ctx, p);
   const creatives = ctx.db.all<{ status: string; based_on: string | null }>('SELECT status, based_on FROM creatives WHERE project_id = ?', p.id);
@@ -106,7 +107,7 @@ export function snapshot(ctx: AppCtx, p: ProjectRow): PipelineSnapshot {
   }
   return {
     hasProduct: !!prod, productName: prod?.name ?? null, referenceAds: refs.length, productHash: p.product_hash,
-    source: { offers: ctx.db.get<{ n: number }>('SELECT COUNT(*) n FROM supplier_offers WHERE project_id = ?', p.id)!.n, primary: !!sel?.primary_offer_id, selectionHash: sel?.selection_hash ?? null, economicsComplete: econDone, economicsBasedOn: econ?.basedOn ?? null },
+    source: { offers: ctx.db.get<{ n: number }>('SELECT COUNT(*) n FROM supplier_offers WHERE project_id = ?', p.id)!.n, primary: !!sel?.primary_offer_id, selectionHash: sel?.selection_hash ?? null, economicsComplete: econDone, economicsBasedOn: econ?.basedOn ?? null, priceCents: econ?.inputs.priceCents ?? null, currency: econ?.inputs.currency ?? null, breakEvenRoas: econR?.breakEvenRoas ?? null },
     build: { versions: store?.current_version ?? 0, approved: !!store?.approved_version, basedOn: store?.based_on ?? null, expectedBasis: storeBasis(ctx, p), published: !!store?.published },
     create: { concepts: creatives.length, approved: creatives.filter(c => c.status === 'approved').length, staleConcepts: creatives.filter(c => c.status !== 'rejected' && cb && c.based_on && c.based_on !== cb).length },
     launch: {

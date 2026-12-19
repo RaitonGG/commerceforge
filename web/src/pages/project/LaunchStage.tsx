@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, ShieldCheck, Rocket, Pause, Play, RefreshCw, Copy, Trash2, Lock, AlertTriangle, Megaphone } from 'lucide-react';
 import { get, post, put, del, ApiError } from '../../lib/api';
@@ -27,6 +27,7 @@ export default function LaunchStage({ project: p }: { project: any }) {
       <StageIntro title="Launch" text="Campaign drafts prefilled from your approved creatives, store and economics. Nothing is published, and no money is spent, until you authorize the exact maximum spend." stale={stage.stale}
         actions={d.creatives.length > 0 && <><Button variant="outlined" icon={<Plus size={18} />} loading={create.isPending && create.variables === 'tiktok'} onClick={() => create.mutate('tiktok')}>TikTok campaign</Button><Button variant="filled" icon={<Plus size={18} />} loading={create.isPending && create.variables === 'meta'} onClick={() => create.mutate('meta')}>Meta campaign</Button></>} />
       {!d.liveAllowed && !d.isSample && <div style={{ marginBottom: 16 }}><Notice tone="info" title="Live publishing is off on this server.">It is off in development and tests. To publish for real, run the server with <span className="mono">NODE_ENV=production</span> (the Docker image does) or set <span className="mono">ALLOW_LIVE_PUBLISH=true</span>.</Notice></div>}
+      {d.creatives.length > 0 && <CarriedOver p={p} />}
       {d.creatives.length === 0 ? (
         <div className="card"><Empty icon={<Megaphone size={28} />} title="Approve a creative first" action={<Button variant="filled" onClick={() => nav(`/projects/${p.id}/create`)}>Go to Create</Button>}>Campaigns use approved creatives only.</Empty></div>
       ) : d.campaigns.length === 0 ? (
@@ -176,6 +177,21 @@ function CampaignView({ c, d, onChanged, onReview }: { c: any; d: any; onChanged
       </aside>
       {budgetOpen && <BudgetDialog c={c} onClose={() => setBudgetOpen(false)} onDone={onChanged} />}
     </div>
+  );
+}
+
+/** What the earlier stages put into this draft — the reason nothing had to be retyped. */
+function CarriedOver({ p }: { p: any }) {
+  const earlier = p.stages.filter((s: any) => s.id !== 'launch');
+  return (
+    <section className="carried" aria-label="Filled from earlier stages">
+      <span className="small muted">Filled from earlier stages</span>
+      <ol>
+        {earlier.map((s: any) => (
+          <li key={s.id}><Link to={`/projects/${p.id}/${s.id}`}><b>{s.label}</b><span className="muted">{s.summary ?? '—'}</span></Link></li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
