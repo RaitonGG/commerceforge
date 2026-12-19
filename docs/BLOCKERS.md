@@ -12,7 +12,6 @@ Things this build could not finish or prove, and what unblocks each.
 | Shopify theme upload is restricted | The store draft is products and pages, not a theme. | A Shopify theme exemption, or apply the brand in the Shopify theme editor. |
 | Image, video and voice generation providers | The composer animates product images; there are no AI-generated scenes or voiceover audio. | Adding a provider adapter behind the existing `media` category. |
 | No mail provider | No email verification or password reset. | SMTP or a mail API adapter. |
-| License not chosen | The repository grants no license. | Owner decision. |
 | Not published, not deployed | Runs locally; nothing pushed to GitHub or a host. | Owner approval to publish and to pay for hosting. |
 
 ## Time zones

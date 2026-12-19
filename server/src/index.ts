@@ -9,6 +9,7 @@ import { buildApp } from './app.js';
 process.umask(0o077);
 const cfg = loadConfig();
 mkdirSync(cfg.dataDir, { recursive: true });
+mkdirSync(`${cfg.dataDir}/assets`, { recursive: true }); // always present, so backups can include it
 const db = new Db(cfg.dbPath);
 const applied = db.migrate(); // additive migrations only; existing data is never reset
 const jobs = new JobQueue(db);

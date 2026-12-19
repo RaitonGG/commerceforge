@@ -1,0 +1,19 @@
+# CommerceForge for a Hostinger VPS (Docker Manager, "Deploy on Hostinger" button).
+# Pulls the prebuilt image; no build step on the server.
+# After it starts, open http://<your-vps-ip>/ and create the first account right away:
+# it becomes the administrator and sign-up closes behind it.
+# For a domain with HTTPS, point the domain at the VPS, set PUBLIC_URL to https://your-domain
+# and put a reverse proxy with TLS in front (Hostinger's Docker catalog has Caddy and Traefik).
+services:
+  commerceforge:
+    image: ghcr.io/REPLACE_WITH_GITHUB_OWNER/commerceforge:latest
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      # Campaigns still publish only after you authorize the exact maximum spend in the app.
+    ports:
+      - "80:8787"
+    volumes:
+      - commerceforge-data:/data # database, uploads, rendered videos and the secret key
+volumes:
+  commerceforge-data:

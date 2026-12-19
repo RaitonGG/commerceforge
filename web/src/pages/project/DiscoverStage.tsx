@@ -47,7 +47,7 @@ export default function DiscoverStage({ project: p }: { project: any }) {
               <div className="card-body stack">
                 <div style={{ font: 'var(--t-title-m)' }}>{p.product?.name}</div>
                 {p.product?.keywords?.length > 0 && <div className="row wrap" style={{ gap: 6 }}>{p.product.keywords.map((k: string) => <Badge key={k} tone="outline">{k}</Badge>)}</div>}
-                {p.product?.landingUrls?.length > 0 && <div className="stack sm"><span className="eyebrow">Landing pages seen</span>{p.product.landingUrls.slice(0, 5).map((u: string) => <span key={u} className="small ellipsis muted">{u.replace(/^https?:\/\//, '')}</span>)}</div>}
+                {p.product?.landingUrls?.length > 0 && <div className="stack sm"><span className="eyebrow">Landing pages seen</span>{p.product.landingUrls.slice(0, 5).map((u: string) => <span key={u} className="small ellipsis muted" style={{ display: 'block', maxWidth: '100%' }}>{u.replace(/^https?:\/\//, '')}</span>)}</div>}
                 <div className="row small muted"><Check size={14} className="qa-ok" />Flows into Source, Build and Create automatically.</div>
               </div>
             </section>

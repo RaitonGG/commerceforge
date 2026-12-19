@@ -6,7 +6,7 @@ Date: 2026-12-19. Everything below was run on the owner's machine (macOS, Node 2
 
 | Check | Result |
 |---|---|
-| `npx vitest run` | 7 files, 59 tests pass |
+| `npx vitest run` | 10 files, 74 tests pass (2026-12-19) |
 | `npx tsc -p server/tsconfig.json --noEmit` | clean |
 | `npx tsc -p web/tsconfig.json --noEmit` | clean |
 | `npm run build` then `node server/dist/index.js` (NODE_ENV=production) | boots, `/api/health` ok, app served, key file created with mode 0600 |
@@ -68,3 +68,7 @@ Bugs found this way and fixed:
 - Hosted billing with Stripe (live keys are refused unless `ALLOW_LIVE_BILLING=true`; no test keys were used).
 - Screen readers. Keyboard paths were checked only in passing.
 - Browsers other than the Chromium-based built-in pane.
+
+## Docker, tested 2026-12-19
+
+Image built locally with `docker build`. `deploy/hostinger/docker-compose.yml` started against that image and served `/api/health` and the app. README back up, wipe the volume, restore, sign in: all passed after one fix (the server now creates `/data/assets` at start, so the backup `tar` no longer fails on a fresh install). The GitHub Actions image workflow has not run yet; it runs when the repository is pushed.

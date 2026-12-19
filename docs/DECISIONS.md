@@ -44,5 +44,5 @@ The sample is a normal project flagged `is_sample`, with fictional ads, supplier
 
 ## Open for the owner
 
-- **License.** Not chosen. No LICENSE file is included; nothing was changed.
+- **License.** AGPL-3.0-only, chosen by the owner on 2026-12-19. Anyone may use, self-host and sell products with it; anyone who modifies it and runs it for others over a network must publish their changes under AGPL. Companies that will not do that can ask the owner for a commercial license. Dual licensing only works while the owner holds the rights to all code, so outside contributions need a contributor agreement (see CONTRIBUTING.md).
 - **Publishing the repository** to GitHub, enrolling in referral programs, and connecting live ad accounts are left to the owner.

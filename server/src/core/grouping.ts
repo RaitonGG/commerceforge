@@ -178,7 +178,11 @@ function build(key: string, members: GroupableAd[], evidence: Evidence[]): Produ
 
 /** Name from the most common meaningful headline words, falling back to the slug. */
 export function groupName(members: GroupableAd[]): string {
-  const slug = members.map(m => productSlug(m.landingUrl)).find(Boolean);
+  // Most common landing-page slug wins; ties go to the shorter, then alphabetical, so the name
+  // does not depend on the order the ads arrived in.
+  const slugCounts = new Map<string, number>();
+  for (const m of members) { const s = productSlug(m.landingUrl); if (s) slugCounts.set(s, (slugCounts.get(s) ?? 0) + 1); }
+  const slug = [...slugCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length || a[0].localeCompare(b[0]))[0]?.[0];
   if (slug) return titleCase(slug);
   const counts = new Map<string, number>();
   for (const m of members) for (const t of tokens(m.headline)) counts.set(t, (counts.get(t) ?? 0) + 1);

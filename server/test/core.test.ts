@@ -93,3 +93,13 @@ describe('persistence', () => {
     expect(second.ctx.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', p.id)?.name).toBe('Kept');
   });
 });
+
+describe('group name', () => {
+  it('uses the most common landing slug, whatever the ad order', async () => {
+    const { groupName } = await import('../src/core/grouping.js');
+    const ads = ['neck-fan-bladeless', 'bladeless-neck-fan', 'bladeless-neck-fan?x=1', 'bladeless-neck-fan-pro']
+      .map((p, i) => ({ id: `a${i}`, landingUrl: `https://s${i}.example/products/${p}`, headline: 'x' })) as any;
+    expect(groupName(ads)).toBe('Bladeless Neck Fan');
+    expect(groupName([...ads].reverse())).toBe('Bladeless Neck Fan');
+  });
+});

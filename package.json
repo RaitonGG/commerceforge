@@ -2,6 +2,7 @@
   "name": "commerceforge",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Open-source dropshipping automation: discover, source, build, create, launch.",
   "type": "module",
   "engines": {

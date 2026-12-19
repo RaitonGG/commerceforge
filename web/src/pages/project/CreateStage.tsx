@@ -83,7 +83,7 @@ function Still({ c, brand }: { c: CreativeLike; brand: BrandLike | null }) {
     preload(c).then(imgs => { if (live && ref.current) drawFrame(ref.current.getContext('2d')!, c, brand, imgs, Math.min(1.2, c.scenes[0].durationS * 0.6)); });
     return () => { live = false; };
   }, [JSON.stringify(c), brand?.name]);
-  return <canvas ref={ref} width={360} height={360 * (16 / 9) / 1.6} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block', background: 'var(--surface-c-high)' }} aria-hidden />;
+  return <canvas ref={ref} width={720} height={720} style={{ width: '100%', aspectRatio: '1', display: 'block', background: 'var(--surface-c-high)' }} aria-hidden />;
 }
 
 function Player({ c, brand, aspect }: { c: CreativeLike; brand: BrandLike | null; aspect: string }) {
@@ -106,7 +106,7 @@ function Player({ c, brand, aspect }: { c: CreativeLike; brand: BrandLike | null
   return (
     <div className="stack sm">
       <div style={{ background: 'var(--surface-c-high)', borderRadius: 16, display: 'grid', placeItems: 'center', padding: 12 }}>
-        <canvas ref={ref} width={W} height={H} style={{ maxHeight: maxH, maxWidth: '100%', height: maxH, aspectRatio: `${W} / ${H}`, width: 'auto', borderRadius: 10, boxShadow: 'var(--shadow-2)' }} aria-label={`Preview of ${c.title}`} />
+        <canvas ref={ref} width={W} height={H} style={{ maxHeight: maxH, maxWidth: '100%', height: 'auto', width: 'auto', borderRadius: 10, boxShadow: 'var(--shadow-2)' }} aria-label={`Preview of ${c.title}`} />
       </div>
       <div className="row">
         <Button variant="tonal" aria-label={playing ? 'Pause preview' : 'Play preview'} icon={playing ? <Pause size={18} /> : <Play size={18} />} onClick={() => { if (!playing && t >= total) setT(0); setPlaying(x => !x); }} />

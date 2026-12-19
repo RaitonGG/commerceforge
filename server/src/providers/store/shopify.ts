@@ -18,11 +18,13 @@ export const SHOP_RE = /^[a-zA-Z0-9][a-zA-Z0-9-]*\.myshopify\.com$/;
 export const shopifyInfo: ProviderInfo = {
   id: 'shopify', name: 'Shopify', category: 'store', status: 'implemented_unverified',
   summary: 'Creates draft products and unpublished pages in your Shopify store through the Admin GraphQL API.',
-  capabilities: ['OAuth connect', 'Custom-app token', 'Create draft product with variants (productSet)', 'Create unpublished pages', 'Shopify CSV export'],
+  capabilities: ['OAuth connect', 'Client credentials (Dev Dashboard app, same organization)', 'Legacy custom-app token', 'Create draft product with variants (productSet)', 'Create unpublished pages', 'Shopify CSV export'],
   unsupported: ['Creating a Shopify store or subscription', 'Uploading a theme (needs a Shopify exemption)', 'Publishing products to sales channels'],
   credentials: [
     { key: 'shop', label: 'Store domain', secret: false, placeholder: 'your-store.myshopify.com' },
-    { key: 'accessToken', label: 'Admin API access token', secret: true, help: 'From a custom app in your Shopify admin (Settings → Apps → Develop apps), or filled in by OAuth.' },
+    { key: 'clientId', label: 'App client ID', secret: false, optional: true, help: 'From your app in the Shopify Dev Dashboard (Settings). Works for stores in the same Shopify organization as the app, such as a free dev store.' },
+    { key: 'clientSecret', label: 'App client secret', secret: true, optional: true, help: 'CommerceForge trades the ID and secret for a 24-hour token and renews it when needed.' },
+    { key: 'accessToken', label: 'Admin API access token (instead of ID and secret)', secret: true, optional: true, help: 'A token from an existing legacy custom app, or filled in by OAuth. New admin custom apps cannot be created since 2026-01-01.' },
   ],
   approvals: ['A Shopify store you own', 'For OAuth: a Shopify app (client ID and secret) configured by the instance operator'],
   limitations: ['Store creation is a manual step on shopify.com.', 'Theme upload is not available to general apps; the generated design is exported as a preview and CSV.', 'API version 2026-10.'],
@@ -55,10 +57,33 @@ export async function exchangeCode(ctx: ProviderContext, shop: string, clientId:
   return { accessToken: b.access_token as string, scope: b.scope as string, refreshToken: b.refresh_token as string | undefined, expiresIn: b.expires_in as number | undefined };
 }
 
+/** Tokens from the client credentials grant last 24 h; cached in memory only, never stored. */
+const ccTokens = new Map<string, { token: string; until: number }>();
+
+/** Client credentials grant (shopify.dev .../access-tokens/client-credentials-grant). Only for stores in the app's own organization. */
+export async function clientCredentialsToken(ctx: ProviderContext, shop: string, clientId: string, clientSecret: string): Promise<string> {
+  const key = `${shop}|${clientId}`;
+  const hit = ccTokens.get(key);
+  if (hit && hit.until > Date.now()) return hit.token;
+  const res = await ctx.fetch(`https://${shop}/admin/oauth/access_token`, {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret }).toString(),
+  });
+  if (res.status !== 200) throw classifyHttp('Shopify', res.status, res.text);
+  const b = JSON.parse(res.text);
+  if (!b.access_token) throw new ProviderError('provider_error', 'Shopify returned no access token. Is the app installed on this store, and in the same organization?', 'shopify');
+  const life = Number(b.expires_in) > 0 ? Number(b.expires_in) : 3600;
+  ccTokens.set(key, { token: b.access_token, until: Date.now() + Math.max(60, life - 300) * 1000 });
+  return b.access_token as string;
+}
+
 async function gql(ctx: ProviderContext, query: string, variables: Record<string, unknown>) {
-  const shop = ctx.credentials?.shop, token = ctx.credentials?.accessToken;
-  if (!shop || !token) throw new ProviderError('missing_credentials', 'Connect your Shopify store first.', 'shopify');
+  const c = ctx.credentials ?? {};
+  const shop = c.shop;
+  if (!shop) throw new ProviderError('missing_credentials', 'Connect your Shopify store first.', 'shopify');
   if (!SHOP_RE.test(shop)) throw new ProviderError('bad_request', 'The store domain must end in .myshopify.com.', 'shopify');
+  const token = c.accessToken || (c.clientId && c.clientSecret ? await clientCredentialsToken(ctx, shop, c.clientId, c.clientSecret) : '');
+  if (!token) throw new ProviderError('missing_credentials', 'Enter the app client ID and secret, or an Admin API access token.', 'shopify');
   const res = await ctx.fetch(`https://${shop}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
     method: 'POST', headers: { 'content-type': 'application/json', 'X-Shopify-Access-Token': token }, body: JSON.stringify({ query, variables }),
   });

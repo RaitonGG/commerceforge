@@ -103,7 +103,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     host: process.env.HOST ?? '127.0.0.1',
     dataDir,
     dbPath: process.env.COMMERCEFORGE_DB ?? resolve(dataDir, 'commerceforge.sqlite3'),
-    publicUrl: (process.env.PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, ''),
+    publicUrl: (process.env.PUBLIC_URL || `http://localhost:${port}`).replace(/\/$/, ''),
     secretKey: overrides.secretKey ?? loadSecret(dataDir),
     // Self-hosted: only the first account signs up; the owner adds members. Hosted: open unless turned off.
     allowSignup: mode === 'hosted' ? process.env.ALLOW_SIGNUP !== 'false' : process.env.ALLOW_SIGNUP === 'true',
