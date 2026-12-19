@@ -51,6 +51,12 @@ export function providerCtx(ctx: AppCtx, orgId: string, provider: string): Provi
     if (ALIEXPRESS_TRACKING_ID) base.trackingId = ALIEXPRESS_TRACKING_ID;
     creds = base.appKey ? base : null;
   }
+  // The Ad Library and Meta Ads sign in as the same Facebook account. When the
+  // Ad Library has no working token of its own, it uses the Meta Ads token.
+  if (provider === 'meta_ad_library') {
+    const fb = metaAdsFallbackToken(ctx, orgId);
+    if (fb && (!creds?.accessToken || connectionStatus(ctx, orgId, provider) === 'error')) creds = { ...(creds ?? {}), accessToken: fb };
+  }
   // The built-in models use the operator's key. It never leaves the server.
   if (provider === 'commerceforge') creds = serverProvided(ctx, provider) ? { apiKey: ctx.cfg.managedAi.geminiKey! } : null;
   return { credentials: creds, fetch, now: ctx.now };
@@ -89,6 +95,12 @@ export function removeConnection(ctx: AppCtx, orgId: string, provider: string) {
 }
 
 export function recordResult(ctx: AppCtx, orgId: string, provider: string, ok: boolean, error?: string) {
+  // A source can run on borrowed credentials (the Ad Library on the Meta Ads token) and have no row
+  // yet: add an empty one so the result, and any error, is remembered and shown.
+  if (!ctx.db.get('SELECT 1 FROM connections WHERE org_id = ? AND provider = ?', orgId, provider)) {
+    const t = now();
+    ctx.db.run('INSERT INTO connections (id, org_id, provider, label, status, credentials_enc, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)', uid('con'), orgId, provider, providerInfo(provider).name, 'configured', t, t);
+  }
   if (ok) ctx.db.run(`UPDATE connections SET status = 'connected', last_ok_at = ?, last_error = NULL, updated_at = ? WHERE org_id = ? AND provider = ?`, now(), now(), orgId, provider);
   else ctx.db.run(`UPDATE connections SET status = 'error', last_error = ?, updated_at = ? WHERE org_id = ? AND provider = ?`, (error ?? '').slice(0, 500), now(), orgId, provider);
 }
@@ -115,8 +127,20 @@ export function listConnections(ctx: AppCtx, orgId: string) {
   });
 }
 
+function connectionStatus(ctx: AppCtx, orgId: string, provider: string): string | null {
+  return ctx.db.get<{ status: string }>('SELECT status FROM connections WHERE org_id = ? AND provider = ?', orgId, provider)?.status ?? null;
+}
+
+/** The Meta Ads token, when Meta Ads is connected; the Ad Library can search with it. */
+export function metaAdsFallbackToken(ctx: AppCtx, orgId: string): string | null {
+  const s = connectionStatus(ctx, orgId, 'meta_ads');
+  if (s !== 'connected' && s !== 'configured') return null;
+  return credentials(ctx, orgId, 'meta_ads')?.accessToken || null;
+}
+
 export function isConnected(ctx: AppCtx, orgId: string, provider: string): boolean {
   if (serverProvided(ctx, provider)) return true;
+  if (provider === 'meta_ad_library' && metaAdsFallbackToken(ctx, orgId)) return true;
   const r = ctx.db.get<{ status: string }>('SELECT status FROM connections WHERE org_id = ? AND provider = ?', orgId, provider);
   return !!r && (r.status === 'configured' || r.status === 'connected');
 }

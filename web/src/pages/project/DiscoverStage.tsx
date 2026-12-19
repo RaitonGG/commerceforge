@@ -31,7 +31,7 @@ export default function DiscoverStage({ project: p }: { project: any }) {
         <div className="stack">
           {p.product && <Notice tone="info" action={<Button size="sm" variant="text" onClick={() => setBrowsing(false)}>Keep current</Button>}>Choosing another group replaces the product and reference ads. Supplier, store and creative work stays, and is marked for review.</Notice>}
           {!p.product && !p.isSample && <Notice tone="neutral" title="Already know your product?" action={<Button size="sm" variant="tonal" icon={<Pencil size={14} />} onClick={() => setEditing(true)}>Enter it yourself</Button>}>Type its name and keywords and go straight to suppliers. You can attach ads from the libraries later.</Notice>}
-          <DiscoverBrowser sampleOnly={p.isSample} excludeSample={!p.isSample} onUseGroup={g => select.mutate(g)} useLabel={select.isPending ? 'Saving…' : 'Use for this project'} />
+          <DiscoverBrowser sampleOnly={p.isSample} excludeSample={!p.isSample} onUseGroup={g => select.mutate(g)} useLabel={select.isPending ? 'Saving…' : 'Use for this project'} onEnterProduct={p.isSample ? undefined : () => setEditing(true)} />
         </div>
       ) : (
         <div className="split">

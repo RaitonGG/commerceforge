@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, MoreVertical, Copy, Archive, ArchiveRestore, Download, Trash2, Pencil, FolderOpen } from 'lucide-react';
-import { get, post, patch, del } from '../lib/api';
+import { get, post, patch, del, put } from '../lib/api';
 import { PageHead } from '../components/Shell';
 import { Button, Dialog, TextField, Empty, PageLoading, ErrorState, SampleBadge, Badge, useToast, useErrorToast, Segmented, Notice } from '../components/ui';
 import { ago } from '../lib/format';
@@ -12,9 +12,47 @@ import { useSession } from '../lib/session';
 const MARKETS = ['US', 'GB', 'CA', 'AU', 'DE', 'FR', 'NL', 'ES', 'IT', 'SE', 'IE', 'PL', 'BE', 'AT'];
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'SEK', 'PLN'];
 
+/** A project starts from research: find the product first, name the project after picking it. */
 export function NewProjectButton({ variant = 'filled', label = 'New project' }: { variant?: 'filled' | 'tonal' | 'text'; label?: string }) {
-  const [open, setOpen] = useState(false);
-  return <><Button variant={variant} icon={variant !== 'text' ? <Plus size={18} /> : undefined} onClick={() => setOpen(true)}>{label}</Button>{open && <NewProjectDialog onClose={() => setOpen(false)} />}</>;
+  const nav = useNavigate();
+  return <Button variant={variant} icon={variant !== 'text' ? <Plus size={18} /> : undefined} onClick={() => nav('/discover?new=1')}>{label}</Button>;
+}
+
+/** Skip research: the seller already knows the product. The project is named after it. */
+export function KnownProductDialog({ onClose }: { onClose: () => void }) {
+  const { me } = useSession();
+  const defaults = me.org?.settings?.defaults ?? {};
+  const [product, setProduct] = useState('');
+  const [keywords, setKeywords] = useState('');
+  const [market, setMarket] = useState<string>(defaults.market ?? 'US');
+  const [currency, setCurrency] = useState<string>(defaults.currency ?? 'USD');
+  const [err, setErr] = useState<string | null>(null);
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: async () => {
+      const p = await post('/api/projects', { name: product.trim(), market, currency });
+      const kw = keywords.split(',').map(s => s.trim()).filter(Boolean);
+      await put(`/api/projects/${p.id}/product`, { name: product.trim(), ...(kw.length ? { keywords: kw } : {}) });
+      return p;
+    },
+    onSuccess: (p: any) => { qc.invalidateQueries(); onClose(); nav(`/projects/${p.id}/source`); },
+    onError: (e: any) => setErr(e.message),
+  });
+  return (
+    <Dialog title="Start with a product you know" onClose={onClose}
+      actions={<><Button variant="text" onClick={onClose}>Cancel</Button><Button variant="filled" loading={m.isPending} disabled={!product.trim()} onClick={() => m.mutate()}>Find suppliers</Button></>}>
+      <div className="stack">
+        <TextField label="Product" autoFocus value={product} onChange={e => setProduct(e.target.value)} placeholder="e.g. Portable neck fan" maxLength={120} hint="The project gets this name. You can rename it later." />
+        <TextField label="Keywords (optional)" value={keywords} onChange={e => setKeywords(e.target.value)} placeholder="neck fan, bladeless fan" hint="Comma separated. Used to match suppliers." />
+        <div className="grid c2">
+          <div className="field"><label htmlFor="kp-market">Target market</label><select id="kp-market" className="select" value={market} onChange={e => setMarket(e.target.value)}>{MARKETS.map(x => <option key={x}>{x}</option>)}</select></div>
+          <div className="field"><label htmlFor="kp-cur">Store currency</label><select id="kp-cur" className="select" value={currency} onChange={e => setCurrency(e.target.value)}>{CURRENCIES.map(x => <option key={x}>{x}</option>)}</select></div>
+        </div>
+        {err && <Notice tone="error">{err}</Notice>}
+      </div>
+    </Dialog>
+  );
 }
 
 export function NewProjectDialog({ onClose, fromGroup }: { onClose: () => void; fromGroup?: { id: string; name: string } }) {

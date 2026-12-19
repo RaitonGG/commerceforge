@@ -156,7 +156,30 @@ function formatRaw(key: string, v: number) {
 
 const COUNTRIES = ['DE', 'FR', 'NL', 'ES', 'IT', 'SE', 'PL', 'IE', 'BE', 'AT', 'GB'];
 
-export function SearchPanel({ onDone, sampleOnly }: { onDone?: () => void; sampleOnly?: boolean }) {
+/** A connected source that Meta or TikTok still refuses: say why and what to do, step by step. */
+function AccessProblem({ info, onEnterProduct }: { info: any; onEnterProduct?: () => void }) {
+  const identity = info.id === 'meta_ad_library' && /facebook\.com\/ID|identity/i.test(info.lastError);
+  if (!identity) return <Notice tone="warning" title={`${info.name}: the last search failed`}>{info.lastError}</Notice>;
+  return (
+    <Notice tone="warning" title="Meta hasn't opened the Ad Library to your Facebook account yet">
+      <div className="stack sm">
+        <span>Your Meta connection works. Meta only lets accounts that confirmed their identity search the Ad Library through its API.</span>
+        <ol style={{ margin: 0, paddingLeft: 18 }}>
+          <li>Open facebook.com/ID with the button below, signed in as the Facebook account you connected.</li>
+          <li>Choose to confirm your identity, then upload a photo of your ID and confirm your country.</li>
+          <li>Wait for Meta's email saying you're confirmed (usually 1–2 days, sometimes longer).</li>
+          <li>Come back here and press Search. Nothing else needs changing.</li>
+        </ol>
+        <div className="row wrap" style={{ gap: 8 }}>
+          <a className="btn tonal sm" href="https://www.facebook.com/ID" target="_blank" rel="noreferrer noopener">Open facebook.com/ID</a>
+          {onEnterProduct && <Button size="sm" variant="text" onClick={onEnterProduct}>Meanwhile, enter a product you know</Button>}
+        </div>
+      </div>
+    </Notice>
+  );
+}
+
+export function SearchPanel({ onDone, sampleOnly, onEnterProduct }: { onDone?: () => void; sampleOnly?: boolean; onEnterProduct?: () => void }) {
   const providers = useQuery({ queryKey: ['ad-providers'], queryFn: () => get<any[]>('/api/discover/providers') });
   const [provider, setProvider] = useState(sampleOnly ? 'sample' : '');
   const [q, setQ] = useState('');
@@ -211,7 +234,8 @@ export function SearchPanel({ onDone, sampleOnly }: { onDone?: () => void; sampl
           <p className="small muted" style={{ flexBasis: '100%', margin: 0 }}>Each ad library supports a different set of filters; ones it does not support are listed under the results. Platform, domain, language and date filters for saved ads are on the Ads tab.</p>
         </div>
       )}
-      {info && info.id !== 'sample' && !info.connected && <Notice tone="info" title={`${info.name} is not connected.`}>Add its credentials under <a href="/integrations">Integrations</a> to search it. The sample source works without any setup.</Notice>}
+      {info && info.id !== 'sample' && !info.connected && <Notice tone="info" title={`${info.name} isn't set up yet.`}>Connect it under <a href="/integrations">Integrations</a>; the steps there link to each page you need.{onEnterProduct ? <> Or skip research: <button type="button" className="linkish" onClick={onEnterProduct}>enter a product you already know</button>.</> : null}</Notice>}
+      {info && info.id !== 'sample' && info.connected && info.lastError && <AccessProblem info={info} onEnterProduct={onEnterProduct} />}
       {info?.limitations?.length > 0 && <div className="small muted row top" style={{ gap: 6 }}><Info size={14} style={{ marginTop: 2 }} aria-hidden /><span>{info.limitations.join(' ')}</span></div>}
       {notes.map((n, i) => <Notice key={i} tone="neutral">{n}</Notice>)}
     </div>
@@ -219,15 +243,15 @@ export function SearchPanel({ onDone, sampleOnly }: { onDone?: () => void; sampl
 }
 
 /** Products (grouped) and individual ads, with filters. Used globally and inside a project. */
-export function DiscoverBrowser({ onUseGroup, useLabel, sampleOnly, excludeSample, references, onToggleReference }: {
-  onUseGroup?: (g: Group) => void; useLabel?: string; sampleOnly?: boolean; excludeSample?: boolean;
+export function DiscoverBrowser({ onUseGroup, useLabel, sampleOnly, excludeSample, references, onToggleReference, onEnterProduct, searchOpen }: {
+  onUseGroup?: (g: Group) => void; useLabel?: string; sampleOnly?: boolean; excludeSample?: boolean; onEnterProduct?: () => void; searchOpen?: boolean;
   references?: string[]; onToggleReference?: (id: string) => void;
 }) {
   const [view, setView] = useState<'groups' | 'grid' | 'table'>('groups');
   const [filter, setFilter] = useState({ q: '', platform: '', format: '', active: '', sort: 'newest', favorites: false, advertiser: '', domain: '', language: '', from: '', to: '' });
   const [openAd, setOpenAd] = useState<string | null>(null);
   const [openGroup, setOpenGroup] = useState<Group | null>(null);
-  const [showSearch, setShowSearch] = useState(false);
+  const [showSearch, setShowSearch] = useState(!!searchOpen);
   const adProviders = useQuery({ queryKey: ['ad-providers'], queryFn: () => get<any[]>('/api/discover/providers') });
   const sampleOffered = (adProviders.data ?? []).some(p => p.id === 'sample' && p.available !== false);
   const groups = useQuery({ queryKey: ['groups', filter.q, excludeSample], queryFn: () => get(`/api/discover/groups?q=${encodeURIComponent(filter.q)}${excludeSample ? '&includeSample=false' : ''}`), enabled: view === 'groups' });
@@ -245,7 +269,7 @@ export function DiscoverBrowser({ onUseGroup, useLabel, sampleOnly, excludeSampl
           <Button variant={showSearch ? 'tonal' : 'outlined'} size="sm" icon={showSearch ? <X size={16} /> : <RefreshCw size={16} />} onClick={() => setShowSearch(s => !s)}>{showSearch ? 'Close' : 'New search'}</Button>
         </div>
       </div>
-      {showSearch && <SearchPanel sampleOnly={sampleOnly} onDone={() => setShowSearch(false)} />}
+      {showSearch && <SearchPanel sampleOnly={sampleOnly} onEnterProduct={onEnterProduct} onDone={() => setShowSearch(false)} />}
       {view !== 'groups' && (
         <div className="row wrap" style={{ gap: 8 }}>
           <SlidersHorizontal size={16} className="muted" aria-hidden />

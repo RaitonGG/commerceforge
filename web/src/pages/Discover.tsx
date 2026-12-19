@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { PageHead } from '../components/Shell';
 import { DiscoverBrowser, type Group } from '../components/discover';
-import { NewProjectDialog } from './Projects';
+import { NewProjectDialog, KnownProductDialog } from './Projects';
 import { post } from '../lib/api';
-import { useErrorToast } from '../components/ui';
+import { useErrorToast, Button } from '../components/ui';
 
 export default function DiscoverPage() {
   const [group, setGroup] = useState<Group | null>(null);
+  const [known, setKnown] = useState(false);
+  const [params] = useSearchParams();
+  const starting = params.get('new') === '1';
   const nav = useNavigate();
   const qc = useQueryClient();
   const onError = useErrorToast();
@@ -24,8 +27,11 @@ export default function DiscoverPage() {
   };
   return (
     <>
-      <PageHead title="Discover" sub="Ads from the libraries you connect, grouped into products and scored from what the source reports. Missing numbers stay missing." />
-      <DiscoverBrowser onUseGroup={use} useLabel="Start a project" />
+      <PageHead title={starting ? 'Find a product' : 'Discover'}
+        sub={starting ? 'Search the ad libraries for products that are selling, then pick one: the project is created from it.' : 'Ads from the libraries you connect, grouped into products and scored from what the source reports. Missing numbers stay missing.'}
+        actions={<Button variant="outlined" onClick={() => setKnown(true)}>I already know my product</Button>} />
+      <DiscoverBrowser onUseGroup={use} useLabel="Start a project" searchOpen={starting} onEnterProduct={() => setKnown(true)} />
+      {known && <KnownProductDialog onClose={() => setKnown(false)} />}
       {group && <NewProjectDialog fromGroup={{ id: group.id, name: group.name }} onClose={() => setGroup(null)} />}
     </>
   );

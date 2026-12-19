@@ -103,9 +103,9 @@ export const metaAdLibrary: AdsProvider = {
       let err: { code?: number; error_subcode?: number; message?: string; error_user_msg?: string } = {};
       try { err = JSON.parse(res.text)?.error ?? {}; } catch { /* ignore */ }
       const code = err.code;
-      // Code 10 (subcode 2332002): the token is fine, but the Facebook account behind it has not
+      // Code 10 (subcodes 2332002, 2332004): the token is fine, but the Facebook account behind it has not
       // finished Meta's Ad Library API access steps (identity confirmation and the API terms).
-      if (code === 10) throw new ProviderError('permission', 'Your token works, but Meta has not let this Facebook account use the Ad Library API yet. Confirm your identity and location at facebook.com/ID (Meta checks an ID; approval can take a few days). Once approved, generate a new token in the Graph API Explorer and test again.', 'meta_ad_library');
+      if (code === 10) throw new ProviderError('permission', 'Your token works, but Meta has not let this Facebook account use the Ad Library API yet. Confirm your identity and location at facebook.com/ID (Meta checks an ID; approval can take a few days). Once Meta approves it, search again: nothing else needs to change.', 'meta_ad_library');
       if (code === 190) throw new ProviderError('expired_credentials', 'The Meta access token is invalid or expired. Generate a new one.', 'meta_ad_library');
       if (code === 613) throw new ProviderError('rate_limited', 'Meta rate limit reached. Try again in a few minutes.', 'meta_ad_library', true, 300);
       if (err.message) throw new ProviderError(res.status === 403 ? 'permission' : 'bad_request', `Meta Ad Library: ${err.error_user_msg || err.message}`, 'meta_ad_library');

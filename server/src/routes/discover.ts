@@ -33,7 +33,15 @@ export function registerDiscoverRoutes(app: FastifyInstance, ctx: AppCtx) {
 
   app.get('/api/discover/providers', async (req) => ADS_PROVIDERS
     .filter(p => p.info.id !== 'sample' || ctx.cfg.sampleMode)
-    .map(p => ({ id: p.info.id, name: p.info.name, status: p.info.status, connected: p.info.id === 'sample' || isConnected(ctx, org(req), p.info.id), supportedFilters: p.supportedFilters, limitations: p.info.limitations, unsupported: p.info.unsupported })));
+    .map(p => {
+      const row = ctx.db.get<{ status: string; last_error: string | null }>('SELECT status, last_error FROM connections WHERE org_id = ? AND provider = ?', org(req), p.info.id);
+      return {
+        id: p.info.id, name: p.info.name, status: p.info.status, connected: p.info.id === 'sample' || isConnected(ctx, org(req), p.info.id),
+        // Why the last search or test failed, so the page can say what is missing instead of "not connected".
+        lastError: row?.status === 'error' ? row.last_error : null,
+        supportedFilters: p.supportedFilters, limitations: p.info.limitations, unsupported: p.info.unsupported,
+      };
+    }));
 
   app.post('/api/discover/search', async (req) => {
     const body = Search.parse(req.body);
