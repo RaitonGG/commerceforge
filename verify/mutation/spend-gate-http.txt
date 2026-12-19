@@ -1,0 +1,67 @@
+$ npx vitest run server/test/flow.test.ts -t 'authorization gate'
+mutate spend-gate-http
+files server/src/providers/campaigns/index.ts, server/src/routes/launch.ts
+planted 25 of 1564 possible edits (sampled, seed 1, at most 25).
+killed    2. The check failed on a planted defect.
+survived  23. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     2 of 25 caught of the defects that ran, 8%.
+
+survivors. Each is a defect the check did not notice.
+  server/src/providers/campaigns/index.ts:25  word: 'GET' becomes 'meta_ads'
+  server/src/providers/campaigns/index.ts:27  word: 'missing_credentials' becomes 'meta_ads'
+  server/src/providers/campaigns/index.ts:43  number: 100 becomes 101
+  server/src/providers/campaigns/index.ts:77  word: 'OUTCOME_AWARENESS' becomes 'active'
+  server/src/providers/campaigns/index.ts:97  word: 'ad_' becomes 'POST'
+  server/src/providers/campaigns/index.ts:108  word: 'GET' becomes 'POST'
+  server/src/providers/campaigns/index.ts:113  word: 'purchase' becomes 'active'
+  server/src/providers/campaigns/index.ts:122  arithmetic: / becomes *
+  server/src/providers/campaigns/index.ts:157  boolean: false becomes true
+  server/src/providers/campaigns/index.ts:176  word: 'BUDGET_MODE_DAY' becomes 'active'
+  server/src/providers/campaigns/index.ts:179  word: 'REACH' becomes 'paused'
+  server/src/providers/campaigns/index.ts:193  word: 'AUCTION_CAMPAIGN' becomes 'paused'
+  server/src/routes/launch.ts:34  word: 'sample' becomes 'tiktok_ads'
+  server/src/routes/launch.ts:34  word: 'invalid' becomes 'tiktok_ads'
+  server/src/routes/launch.ts:123  word: 'failed' becomes 'zod'
+  server/src/routes/launch.ts:198  number: 50 becomes 51
+  server/src/routes/launch.ts:199  word: 'feeds' becomes 'meta_ads'
+  server/src/routes/launch.ts:232  word: 'admin' becomes 'tiktok_ads'
+  server/src/routes/launch.ts:262  throw: delete throw new HttpError(409, 'This request key belongs to another campaign.');
+  server/src/routes/launch.ts:264  word: 'sample' becomes 'meta_ads'
+  server/src/routes/launch.ts:264  word: 'sample' becomes 'publishing'
+  server/src/routes/launch.ts:296  word: 'paused' becomes 'publishing'
+  server/src/routes/launch.ts:352  throw: delete throw new HttpError(409, 'Pause the campaign in the ad platform first; live campaigns are kept...
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  server/src/providers/campaigns/index.ts:25  word: 'GET' becomes 'meta_ads'
+  survived  server/src/providers/campaigns/index.ts:27  word: 'missing_credentials' becomes 'meta_ads'
+  survived  server/src/providers/campaigns/index.ts:43  number: 100 becomes 101
+  killed    server/src/providers/campaigns/index.ts:52  word: 'meta_ads' becomes 'paused'. exit 1
+  survived  server/src/providers/campaigns/index.ts:77  word: 'OUTCOME_AWARENESS' becomes 'active'
+  survived  server/src/providers/campaigns/index.ts:97  word: 'ad_' becomes 'POST'
+  survived  server/src/providers/campaigns/index.ts:108  word: 'GET' becomes 'POST'
+  survived  server/src/providers/campaigns/index.ts:113  word: 'purchase' becomes 'active'
+  survived  server/src/providers/campaigns/index.ts:122  arithmetic: / becomes *
+  survived  server/src/providers/campaigns/index.ts:157  boolean: false becomes true
+  survived  server/src/providers/campaigns/index.ts:176  word: 'BUDGET_MODE_DAY' becomes 'active'
+  survived  server/src/providers/campaigns/index.ts:179  word: 'REACH' becomes 'paused'
+  survived  server/src/providers/campaigns/index.ts:193  word: 'AUCTION_CAMPAIGN' becomes 'paused'
+  survived  server/src/routes/launch.ts:34  word: 'sample' becomes 'tiktok_ads'
+  survived  server/src/routes/launch.ts:34  word: 'invalid' becomes 'tiktok_ads'
+  survived  server/src/routes/launch.ts:123  word: 'failed' becomes 'zod'
+  killed    server/src/routes/launch.ts:198  number: 2 becomes 3. exit 1
+  survived  server/src/routes/launch.ts:198  number: 50 becomes 51
+  survived  server/src/routes/launch.ts:199  word: 'feeds' becomes 'meta_ads'
+  survived  server/src/routes/launch.ts:232  word: 'admin' becomes 'tiktok_ads'
+  survived  server/src/routes/launch.ts:262  throw: delete throw new HttpError(409, 'This request key belongs to another campaign.');
+  survived  server/src/routes/launch.ts:264  word: 'sample' becomes 'meta_ads'
+  survived  server/src/routes/launch.ts:264  word: 'sample' becomes 'publishing'
+  survived  server/src/routes/launch.ts:296  word: 'paused' becomes 'publishing'
+  survived  server/src/routes/launch.ts:352  throw: delete throw new HttpError(409, 'Pause the campaign in the ad platform first; live campaigns are kept...

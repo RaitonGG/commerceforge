@@ -1,0 +1,33 @@
+# made by 100x verify mutate
+# command: npx vitest run server/test/economics.test.ts
+# defect: server/src/core/economics.ts:25 word: 'shippingCents' becomes 'packagingCents'
+# exit: 1
+# digest: cad33ba30d7b56e9
+FAIL  economics-exact. a planted defect made the check fail at server/src/core/economics.ts:25: word: 'shippingCents' becomes 'packagingCents' (exit 1)
+RUN  v5.1.2 <project>
+
+(node:73876) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ server/test/economics.test.ts (7 tests | 1 failed) 4ms
+   ❯ unit economics, planted case (price 39.99, cost 8.20, ship 4.10, fee 2.9% + 0.30, refunds 3%) (4)
+     × a missing input never becomes zero 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  server/test/economics.test.ts > unit economics, planted case (price 39.99, cost 8.20, ship 4.10, fee 2.9% + 0.30, refunds 3%) > a missing input never becomes zero
+AssertionError: expected [] to include 'shippingCents'
+ ❯ server/test/economics.test.ts:25:23
+     23|   it('a missing input never becomes zero', () => {
+     24|     const r = computeEconomics(planted({ shippingCents: null }));
+     25|     expect(r.missing).toContain('shippingCents');
+       |                       ^
+     26|     expect(r.contributionCents).toBeNull();
+     27|     expect(r.breakEvenRoas).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  01:36:00
+   Duration  243ms (transform 69%, import 27%, tests 3%, worker 1%)

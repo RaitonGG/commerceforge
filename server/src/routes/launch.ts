@@ -2,19 +2,18 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppCtx } from '../context.js';
 import { now, json, uid } from '../db/db.js';
-import { getProject, campaignBasis, economicsInputs, type ProjectRow } from '../services/projects.js';
+import { getProject, campaignBasis, type ProjectRow } from '../services/projects.js';
 import {
   createCampaign, edit, markReady, authorize, revokeAuthorization, beginPublish, publishSucceeded, publishFailed,
   pause, resume, changeLiveBudget, maxSpendCents, scheduledDays, validateConfig, invariantViolations,
-  CampaignError, OBJECTIVES, MIN_DAILY_CENTS, MAX_DAYS, type CampaignState, type CampaignConfig, type Platform,
+  CampaignError, OBJECTIVES, AUTHORIZATION_TTL_MS, MIN_DAILY_CENTS, MAX_DAYS, type CampaignState, type CampaignConfig, type Platform,
 } from '../core/campaign.js';
-import { CAMPAIGN_ADAPTERS } from '../providers/campaigns/index.js';
+import { CAMPAIGN_ADAPTERS, PublishError } from '../providers/campaigns/index.js';
 import { providerCtx, isConnected, providerErrorToHttp } from '../services/connections.js';
 import { activity, audit } from '../services/audit.js';
 import { HttpError } from '../http/errors.js';
 import { requireRole } from '../http/auth.js';
 import { PermanentJobError } from '../jobs/queue.js';
-import { computeEconomics } from '../core/economics.js';
 import { unavailable } from '../core/metrics.js';
 import { publicMediaUrl } from './assets.js';
 import type { CreativeContent } from '../generators/schemas.js';
@@ -80,10 +79,9 @@ function storeUrl(ctx: AppCtx, p: ProjectRow): string {
 export function defaultConfig(ctx: AppCtx, p: ProjectRow, platform: Platform): CampaignConfig {
   const creatives = approvedCreatives(ctx, p);
   const first = creatives[0];
-  const econ = economicsInputs(ctx, p.id);
-  const breakEven = econ ? computeEconomics(econ.inputs).breakEvenCpaCents : null;
-  // A small test budget: the platform minimum, or a fifth of the break-even CPA when that is higher. Shown as a suggestion, never applied silently.
-  const daily = Math.max(MIN_DAILY_CENTS[platform], breakEven ? Math.round(breakEven / 5 / 100) * 100 : 0) || MIN_DAILY_CENTS[platform];
+  // A fixed small starting budget, not derived from economics that may hold default assumptions.
+  // It is only a draft value: nothing is spent until the owner authorizes the exact maximum.
+  const daily = Math.max(MIN_DAILY_CENTS[platform], 500);
   const start = addDays(today(), 1);
   const market = p.market && /^[A-Z]{2}$/.test(p.market) ? [p.market] : [];
   return {
@@ -120,7 +118,9 @@ function view(ctx: AppCtx, p: ProjectRow, row: CampaignRow) {
     publications: pubs.map(x => ({ key: x.idempotency_key, status: x.status, error: x.error, externalIds: json(x.external_ids, {}), createdAt: x.created_at, updatedAt: x.updated_at })),
     metrics: m ? { fetchedAt: m.fetched_at, values: json(m.metrics, {}) } : null,
     connected, liveAllowed: liveAllowed(ctx), job,
-    canPublish: !s.isSample && connected && liveAllowed(ctx) && (s.status === 'authorized' || (s.status === 'failed' && !!s.authorization)),
+    needsCheck: pubs.find(x => x.status === 'needs_check')?.idempotency_key ?? null,
+    authorizationExpiresAt: s.authorization ? new Date(Date.parse(s.authorization.approvedAt) + AUTHORIZATION_TTL_MS).toISOString() : null,
+    canPublish: !s.isSample && connected && liveAllowed(ctx) && !pubs.some(x => x.status === 'needs_check') && (s.status === 'authorized' || (s.status === 'failed' && !!s.authorization)),
     createdAt: row.created_at, updatedAt: row.updated_at,
   };
 }
@@ -137,11 +137,12 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
     const p = getProject(ctx, row.org_id, row.project_id);
     const pub = state.publications.find(x => x.key === key);
     if (!pub || pub.status !== 'pending' || state.status !== 'publishing') return { skipped: true }; // already handled: idempotent
-    const fail = (message: string) => {
+    const fail = (message: string, externalIds: Record<string, string> = {}, maybeLive = false) => {
       ctx.db.tx(() => {
         const cur = load(ctx, row.org_id, row.id).state;
         save(ctx, row.id, publishFailed(cur, key, message));
-        ctx.db.run('UPDATE campaign_publications SET status = ?, error = ?, updated_at = ? WHERE idempotency_key = ?', 'failed', message, now(), key);
+        // Keep every created ID. `needs_check` blocks any new publish until the owner confirms the ad account.
+        ctx.db.run('UPDATE campaign_publications SET status = ?, error = ?, external_ids = ?, updated_at = ? WHERE idempotency_key = ?', maybeLive ? 'needs_check' : 'failed', message, JSON.stringify(externalIds), now(), key);
       });
       activity(ctx, { orgId: p.org_id, projectId: p.id, userId, action: 'launch.publish_failed', detail: { campaignId, error: message } });
     };
@@ -164,14 +165,35 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
       activity(ctx, { orgId: p.org_id, projectId: p.id, userId, action: 'launch.published', detail: { campaignId, platform: state.config.platform } });
       return { externalIds: res.externalIds };
     } catch (e) {
-      // Never retried automatically: a retry could duplicate objects at the provider. The user can retry with a new key.
-      fail(e instanceof Error ? e.message : String(e));
+      if (e instanceof Error && e.message.startsWith('Campaign invariant')) throw e;
+      // Never retried automatically: a retry could duplicate objects at the provider.
+      if (e instanceof PublishError) fail(e.message, e.externalIds, e.maybeLive);
+      else fail(e instanceof Error ? e.message : String(e));
       throw new PermanentJobError(e instanceof Error ? e.message : String(e));
     }
-  });
+  }, { manualRetry: false });
+
+  /**
+   * A publish whose job ended without reporting back (a restart mid-call, a
+   * crash) has an unknown outcome at the provider. It is never re-run: the
+   * publication becomes `needs_check` and new publishes wait for the owner.
+   */
+  function reconcileInterrupted(projectId: string) {
+    const stuck = ctx.db.all<{ campaign_id: string; idempotency_key: string; org_id: string }>(
+      `SELECT cp.campaign_id, cp.idempotency_key, c.org_id FROM campaign_publications cp JOIN campaigns c ON c.id = cp.campaign_id
+       LEFT JOIN jobs j ON j.idempotency_key = 'publish-campaign:' || cp.idempotency_key
+       WHERE c.project_id = ? AND cp.status = 'pending' AND (j.id IS NULL OR j.status IN ('failed', 'cancelled'))`, projectId);
+    for (const s of stuck) ctx.db.tx(() => {
+      const cur = load(ctx, s.org_id, s.campaign_id).state;
+      const message = 'Publishing was interrupted before the ad platform answered. Check your ad account for this campaign before trying again.';
+      if (cur.status === 'publishing') save(ctx, s.campaign_id, publishFailed(cur, s.idempotency_key, message));
+      ctx.db.run(`UPDATE campaign_publications SET status = 'needs_check', error = ?, updated_at = ? WHERE idempotency_key = ?`, message, now(), s.idempotency_key);
+    });
+  }
 
   app.get('/api/projects/:id/launch', async (req) => {
     const p = getProject(ctx, org(req), (req.params as { id: string }).id);
+    reconcileInterrupted(p.id);
     const rows = ctx.db.all<CampaignRow>('SELECT * FROM campaigns WHERE project_id = ? ORDER BY created_at', p.id);
     return {
       campaigns: rows.map(r => view(ctx, p, r)),
@@ -260,7 +282,10 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
     const p = getProject(ctx, row.org_id, row.project_id);
     const existing = ctx.db.get<{ campaign_id: string }>('SELECT campaign_id FROM campaign_publications WHERE idempotency_key = ?', key);
     if (existing && existing.campaign_id !== row.id) throw new HttpError(409, 'This request key belongs to another campaign.');
+    reconcileInterrupted(p.id);
     if (!existing) {
+      const open = ctx.db.get<{ n: number }>(`SELECT COUNT(*) n FROM campaign_publications WHERE campaign_id = ? AND status = 'needs_check'`, row.id)!.n;
+      if (open) throw new HttpError(409, 'A previous attempt may have left this campaign running in your ad account. Check it there, then confirm on this page before publishing again.', 'needs_check');
       if (p.is_sample) throw new HttpError(403, 'Sample projects never publish campaigns.', 'sample');
       if (!liveAllowed(ctx)) throw new HttpError(403, 'Live publishing is turned off on this server (development or test mode).', 'live_disabled');
       if (!isConnected(ctx, p.org_id, CONNECTION[row.platform as Platform])) throw new HttpError(412, `Connect your ${row.platform === 'meta' ? 'Meta' : 'TikTok'} ad account first.`, 'missing_credentials');
@@ -268,7 +293,7 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
     const created = ctx.db.tx(() => {
       const cur = load(ctx, row.org_id, row.id).state;
       let next: CampaignState;
-      try { next = beginPublish(cur, key); } catch (e) { campaignError(e); }
+      try { next = beginPublish(cur, key, { now: new Date() }); } catch (e) { campaignError(e); }
       if (next === cur) return false;
       ctx.db.run('INSERT INTO campaign_publications (id, campaign_id, idempotency_key, config_hash, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', uid('pub'), row.id, key, next.configHash, 'pending', now(), now());
       save(ctx, row.id, next);
@@ -280,6 +305,34 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
     }
     return { created, campaign: view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!) };
   });
+
+  /** The owner confirms they checked the ad account after an attempt with an unknown outcome. */
+  app.post('/api/campaigns/:cid/publications/:key/checked', async (req) => {
+    requireRole(req, ['owner', 'admin']);
+    z.object({ confirm: z.literal(true) }).parse(req.body);
+    const { row } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    const p = getProject(ctx, row.org_id, row.project_id);
+    const key = (req.params as { key: string }).key;
+    const r = ctx.db.run(`UPDATE campaign_publications SET status = 'failed', updated_at = ? WHERE campaign_id = ? AND idempotency_key = ? AND status = 'needs_check'`, now(), row.id, key);
+    if (!r.changes) throw new HttpError(404, 'No attempt waiting for a check.');
+    audit(ctx, { orgId: p.org_id, userId: req.auth!.userId, action: 'campaign.provider_checked', target: row.id, meta: { key }, ip: req.ip });
+    return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);
+  });
+
+  /** Anything that can make money move again checks the same things publishing does. */
+  function assertCanSpend(p: ProjectRow, platform: Platform) {
+    if (p.is_sample) throw new HttpError(403, 'Sample projects never spend.', 'sample');
+    if (!liveAllowed(ctx)) throw new HttpError(403, 'Live publishing is turned off on this server.', 'live_disabled');
+    if (!isConnected(ctx, p.org_id, CONNECTION[platform])) throw new HttpError(412, 'Connect the ad account first.', 'missing_credentials');
+  }
+
+  /** One provider-changing request per campaign at a time, so two budget changes cannot interleave. */
+  const busy = new Set<string>();
+  async function exclusive<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    if (busy.has(id)) throw new HttpError(409, 'Another change to this campaign is in progress. Try again in a moment.', 'busy');
+    busy.add(id);
+    try { return await fn(); } finally { busy.delete(id); }
+  }
 
   async function providerStep(p: ProjectRow, state: CampaignState, rowId: string, fn: (ids: Record<string, string>) => Promise<void>) {
     const pub = ctx.db.get<{ external_ids: string }>(`SELECT external_ids FROM campaign_publications WHERE campaign_id = ? AND status = 'published' ORDER BY created_at DESC LIMIT 1`, rowId);
@@ -293,8 +346,10 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
     const p = getProject(ctx, row.org_id, row.project_id);
     let next: CampaignState;
     try { next = pause(state); } catch (e) { campaignError(e); }
-    await providerStep(p, state, row.id, ids => CAMPAIGN_ADAPTERS[state.config.platform].setStatus(providerCtx(ctx, p.org_id, CONNECTION[state.config.platform]), ids, 'paused'));
-    save(ctx, row.id, next);
+    await exclusive(row.id, async () => {
+      await providerStep(p, state, row.id, ids => CAMPAIGN_ADAPTERS[state.config.platform].setStatus(providerCtx(ctx, p.org_id, CONNECTION[state.config.platform]), ids, 'paused'));
+      save(ctx, row.id, next);
+    });
     activity(ctx, { orgId: p.org_id, projectId: p.id, userId: req.auth!.userId, action: 'launch.paused', detail: { campaignId: row.id } });
     return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);
   });
@@ -305,8 +360,11 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
     const p = getProject(ctx, row.org_id, row.project_id);
     let next: CampaignState;
     try { next = resume(state); } catch (e) { campaignError(e); }
-    await providerStep(p, state, row.id, ids => CAMPAIGN_ADAPTERS[state.config.platform].setStatus(providerCtx(ctx, p.org_id, CONNECTION[state.config.platform]), ids, 'active'));
-    save(ctx, row.id, next);
+    assertCanSpend(p, state.config.platform);
+    await exclusive(row.id, async () => {
+      await providerStep(p, state, row.id, ids => CAMPAIGN_ADAPTERS[state.config.platform].setStatus(providerCtx(ctx, p.org_id, CONNECTION[state.config.platform]), ids, 'active'));
+      save(ctx, row.id, next);
+    });
     activity(ctx, { orgId: p.org_id, projectId: p.id, userId: req.auth!.userId, action: 'launch.resumed', detail: { campaignId: row.id } });
     return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);
   });
@@ -315,14 +373,23 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
   app.post('/api/campaigns/:cid/budget', async (req) => {
     requireRole(req, ['owner', 'admin']);
     const { dailyBudgetCents, confirmMaxSpendCents } = z.object({ dailyBudgetCents: z.number().int().positive(), confirmMaxSpendCents: z.number().int().positive().optional() }).parse(req.body);
-    const { row, state } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    const { row } = load(ctx, org(req), (req.params as { cid: string }).cid);
     const p = getProject(ctx, row.org_id, row.project_id);
-    let next: CampaignState;
-    try {
-      next = changeLiveBudget(state, dailyBudgetCents, confirmMaxSpendCents ? { maxSpendCents: confirmMaxSpendCents, approvedBy: req.auth!.userId, approvedAt: now() } : undefined);
-    } catch (e) { campaignError(e); }
-    await providerStep(p, state, row.id, ids => CAMPAIGN_ADAPTERS[state.config.platform].setDailyBudget(providerCtx(ctx, p.org_id, CONNECTION[state.config.platform]), ids, dailyBudgetCents, next.authorization!.maxSpendCents));
-    save(ctx, row.id, next);
+    const { state, next } = await exclusive(row.id, async () => {
+      const state = load(ctx, row.org_id, row.id).state; // fresh, inside the lock
+      let next: CampaignState;
+      try {
+        next = changeLiveBudget(state, dailyBudgetCents, confirmMaxSpendCents ? { maxSpendCents: confirmMaxSpendCents, approvedBy: req.auth!.userId, approvedAt: now() } : undefined, { today: today() });
+      } catch (e) { campaignError(e); }
+      const raising = next.authorization!.maxSpendCents > state.authorization!.maxSpendCents;
+      if (raising) assertCanSpend(p, state.config.platform);
+      const call = () => providerStep(p, state, row.id, ids => CAMPAIGN_ADAPTERS[state.config.platform].setDailyBudget(providerCtx(ctx, p.org_id, CONNECTION[state.config.platform]), ids, dailyBudgetCents, next.authorization!.maxSpendCents));
+      // The recorded authorization is always at least what the provider was told:
+      // an approved increase is saved before the call, a decrease only after it succeeded.
+      if (raising) { save(ctx, row.id, next); await call(); }
+      else { await call(); save(ctx, row.id, next); }
+      return { state, next };
+    });
     if (next.authorization!.maxSpendCents !== state.authorization!.maxSpendCents) audit(ctx, { orgId: p.org_id, userId: req.auth!.userId, action: 'campaign.budget_increase_authorized', target: row.id, meta: { maxSpendCents: next.authorization!.maxSpendCents }, ip: req.ip });
     activity(ctx, { orgId: p.org_id, projectId: p.id, userId: req.auth!.userId, action: 'launch.budget_changed', detail: { campaignId: row.id, dailyBudgetCents } });
     return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);

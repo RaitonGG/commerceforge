@@ -1,0 +1,40 @@
+# made by 100x verify mutate
+# command: npx vitest run server/test/adapters.test.ts server/test/flow.test.ts -t 'uncertain|never spends past'
+# defect: server/src/routes/launch.ts:90 word: 'meta' becomes 'zod'
+# exit: 1
+# digest: 5f8ba664a8afcb17
+FAIL  publish-failure-safety. a planted defect made the check fail at server/src/routes/launch.ts:90: word: 'meta' becomes 'zod' (exit 1)
+RUN  v5.1.2 <project>
+
+(node:80597) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ server/test/flow.test.ts (11 tests | 1 failed | 9 skipped) 87ms
+   ❯ an uncertain publish blocks every retry until the owner checks the ad account (2)
+     × keeps the created IDs, refuses a new key, refuses a job re-run, and frees publishing only after the owner confirms 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  server/test/flow.test.ts > an uncertain publish blocks every retry until the owner checks the ad account > keeps the created IDs, refuses a new key, refuses a job re-run, and frees publishing only after the owner confirms
+AssertionError: expected [ { field: 'objective', …(1) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "field": "objective",
++     "message": "Choose an objective this platform supports.",
++   },
++ ]
+
+ ❯ server/test/flow.test.ts:223:97
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 5 passed | 17 skipped (23)
+   Start at  01:42:28
+   Duration  338ms (import 35%, transform 32%, tests 32%, worker 1%)

@@ -1,0 +1,65 @@
+$ npx vitest run server/test/economics.test.ts
+mutate economics-exact
+files server/src/core/economics.ts, server/src/routes/source.ts
+planted 25 of 523 possible edits (sampled, seed 1, at most 25).
+killed    4. The check failed on a planted defect.
+survived  21. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     4 of 25 caught of the defects that ran, 16%.
+
+survivors. Each is a defect the check did not notice.
+  server/src/core/economics.ts:21  word: 'confirmed' becomes 'shippingCents'
+  server/src/core/economics.ts:25  word: 'productCostCents' becomes 'packagingCents'
+  server/src/core/economics.ts:59  word: 'number' becomes 'confirmed'
+  server/src/core/economics.ts:63  word: 'dutiesBps' becomes 'currency'
+  server/src/core/economics.ts:65  logic: && becomes ||
+  server/src/core/economics.ts:67  operand: delete && i.priceCents === 0
+  server/src/core/economics.ts:81  logic: && becomes ||
+  server/src/core/economics.ts:85  word: 'productCostCents' becomes 'currency'
+  server/src/core/economics.ts:85  word: 'productCostCents' becomes 'paymentFeeBps'
+  server/src/core/economics.ts:86  word: 'Shipping' becomes 'priceCents'
+  server/src/core/economics.ts:112  number: 0 becomes 1
+  server/src/routes/source.ts:19  number: 99 becomes 100
+  server/src/routes/source.ts:80  throw: throw new PermanentJobError('Choose a product in Discover first.'); becomes return job;
+  server/src/routes/source.ts:96  word: 'sample' becomes 'aliexpress'
+  server/src/routes/source.ts:113  operand: delete && p.is_sample
+  server/src/routes/source.ts:113  logic: && becomes ||
+  server/src/routes/source.ts:114  word: 'sample' becomes 'backup'
+  server/src/routes/source.ts:114  logic: && becomes ||
+  server/src/routes/source.ts:123  word: 'supplier_results' becomes 'zod'
+  server/src/routes/source.ts:141  throw: delete throw new HttpError(404, 'Offer not found in this project.');
+  server/src/routes/source.ts:185  condition: !sel?.primary_offer_id becomes false
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  server/src/core/economics.ts:21  word: 'confirmed' becomes 'shippingCents'
+  survived  server/src/core/economics.ts:25  word: 'productCostCents' becomes 'packagingCents'
+  killed    server/src/core/economics.ts:25  word: 'shippingCents' becomes 'packagingCents'. exit 1
+  killed    server/src/core/economics.ts:26  word: 'dutiesBps' becomes 'currency'. exit 1
+  survived  server/src/core/economics.ts:59  word: 'number' becomes 'confirmed'
+  survived  server/src/core/economics.ts:63  word: 'dutiesBps' becomes 'currency'
+  survived  server/src/core/economics.ts:65  logic: && becomes ||
+  survived  server/src/core/economics.ts:67  operand: delete && i.priceCents === 0
+  survived  server/src/core/economics.ts:81  logic: && becomes ||
+  survived  server/src/core/economics.ts:85  word: 'productCostCents' becomes 'currency'
+  survived  server/src/core/economics.ts:85  word: 'productCostCents' becomes 'paymentFeeBps'
+  survived  server/src/core/economics.ts:86  word: 'Shipping' becomes 'priceCents'
+  survived  server/src/core/economics.ts:112  number: 0 becomes 1
+  killed    server/src/core/economics.ts:112  arithmetic: / becomes *. exit 1
+  survived  server/src/routes/source.ts:19  number: 99 becomes 100
+  killed    server/src/routes/source.ts:29  logic: && becomes ||. exit 1
+  survived  server/src/routes/source.ts:80  throw: throw new PermanentJobError('Choose a product in Discover first.'); becomes return job;
+  survived  server/src/routes/source.ts:96  word: 'sample' becomes 'aliexpress'
+  survived  server/src/routes/source.ts:113  operand: delete && p.is_sample
+  survived  server/src/routes/source.ts:113  logic: && becomes ||
+  survived  server/src/routes/source.ts:114  word: 'sample' becomes 'backup'
+  survived  server/src/routes/source.ts:114  logic: && becomes ||
+  survived  server/src/routes/source.ts:123  word: 'supplier_results' becomes 'zod'
+  survived  server/src/routes/source.ts:141  throw: delete throw new HttpError(404, 'Offer not found in this project.');
+  survived  server/src/routes/source.ts:185  condition: !sel?.primary_offer_id becomes false

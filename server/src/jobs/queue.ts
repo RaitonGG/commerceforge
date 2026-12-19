@@ -43,7 +43,12 @@ export class JobQueue {
 
   constructor(private db: Db, private globalConcurrency = 4) {}
 
-  register(kind: string, handler: Handler) { this.handlers.set(kind, handler); }
+  private manualRetryOff = new Set<string>();
+  /** `manualRetry: false` for jobs whose re-run could repeat an outside effect (publishing a campaign). */
+  register(kind: string, handler: Handler, opts: { manualRetry?: boolean } = {}) {
+    this.handlers.set(kind, handler);
+    if (opts.manualRetry === false) this.manualRetryOff.add(kind);
+  }
 
   enqueue(o: { orgId: string; projectId?: string | null; kind: string; payload?: Record<string, unknown>; idempotencyKey?: string; maxAttempts?: number }): JobRow {
     if (o.idempotencyKey) {
@@ -73,7 +78,7 @@ export class JobQueue {
 
   retry(id: string, orgId: string): JobRow | null {
     const job = this.db.get<JobRow>('SELECT * FROM jobs WHERE id = ? AND org_id = ?', id, orgId);
-    if (!job || !['failed', 'cancelled'].includes(job.status)) return null;
+    if (!job || !['failed', 'cancelled'].includes(job.status) || this.manualRetryOff.has(job.kind)) return null;
     this.db.run(`UPDATE jobs SET status='queued', attempts=0, error=NULL, cancel_requested=0, run_after=?, finished_at=NULL, progress='Waiting to start' WHERE id=?`, now(), id);
     setImmediate(() => this.tick());
     return this.get(id)!;

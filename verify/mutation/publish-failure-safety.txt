@@ -1,0 +1,73 @@
+$ npx vitest run server/test/adapters.test.ts server/test/flow.test.ts -t 'uncertain|never spends past'
+mutate publish-failure-safety
+files server/src/jobs/queue.ts, server/src/providers/campaigns/index.ts, server/src/routes/launch.ts
+planted 30 of 2054 possible edits (sampled, seed 1, at most 30).
+killed    6. The check failed on a planted defect.
+survived  24. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     6 of 30 caught of the defects that ran, 20%.
+
+survivors. Each is a defect the check did not notice.
+  server/src/jobs/queue.ts:122  throw: throw new Error('Jobs did not finish in time'); becomes return timeoutMs;
+  server/src/providers/campaigns/index.ts:68  word: 'active' becomes '1'
+  server/src/providers/campaigns/index.ts:103  word: 'implemented_unverified' becomes 'bad_request'
+  server/src/providers/campaigns/index.ts:111  word: 'pixelId' becomes 'paused'
+  server/src/providers/campaigns/index.ts:111  word: 'pixelId' becomes 'GET'
+  server/src/providers/campaigns/index.ts:133  word: 'OUTCOME_AWARENESS' becomes 'paused'
+  server/src/providers/campaigns/index.ts:153  word: 'POST' becomes 'active'
+  server/src/providers/campaigns/index.ts:187  word: 'GET' becomes 'bad_request'
+  server/src/providers/campaigns/index.ts:200  word: 'POST' becomes 'paused'
+  server/src/providers/campaigns/index.ts:209  word: 'campaigns' becomes 'paused'
+  server/src/providers/campaigns/index.ts:242  word: 'CPM' becomes 'GET'
+  server/src/providers/campaigns/index.ts:260  word: 'campaign_id' becomes 'GET'
+  server/src/providers/campaigns/index.ts:260  word: 'spend' becomes 'GET'
+  server/src/providers/campaigns/index.ts:260  word: 'cpc' becomes 'active'
+  server/src/providers/campaigns/index.ts:260  word: 'cpc' becomes 'paused'
+  server/src/routes/launch.ts:33  word: 'sample' becomes 'published'
+  server/src/routes/launch.ts:41  condition: !row becomes false
+  server/src/routes/launch.ts:93  word: 'meta' becomes 'publishing'
+  server/src/routes/launch.ts:129  word: 'cpc' becomes 'meta_ads'
+  server/src/routes/launch.ts:129  word: 'conversions' becomes 'fastify'
+  server/src/routes/launch.ts:139  operand: delete || state.status !== 'publishing'
+  server/src/routes/launch.ts:202  word: 'meta_ads' becomes 'paused'
+  server/src/routes/launch.ts:358  word: 'admin' becomes 'tiktok_ads'
+  server/src/routes/launch.ts:358  word: 'admin' becomes 'publishing'
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  server/src/jobs/queue.ts:122  throw: throw new Error('Jobs did not finish in time'); becomes return timeoutMs;
+  survived  server/src/providers/campaigns/index.ts:68  word: 'active' becomes '1'
+  survived  server/src/providers/campaigns/index.ts:103  word: 'implemented_unverified' becomes 'bad_request'
+  survived  server/src/providers/campaigns/index.ts:111  word: 'pixelId' becomes 'paused'
+  survived  server/src/providers/campaigns/index.ts:111  word: 'pixelId' becomes 'GET'
+  survived  server/src/providers/campaigns/index.ts:133  word: 'OUTCOME_AWARENESS' becomes 'paused'
+  survived  server/src/providers/campaigns/index.ts:153  word: 'POST' becomes 'active'
+  survived  server/src/providers/campaigns/index.ts:187  word: 'GET' becomes 'bad_request'
+  survived  server/src/providers/campaigns/index.ts:200  word: 'POST' becomes 'paused'
+  survived  server/src/providers/campaigns/index.ts:209  word: 'campaigns' becomes 'paused'
+  survived  server/src/providers/campaigns/index.ts:242  word: 'CPM' becomes 'GET'
+  survived  server/src/providers/campaigns/index.ts:260  word: 'campaign_id' becomes 'GET'
+  survived  server/src/providers/campaigns/index.ts:260  word: 'spend' becomes 'GET'
+  survived  server/src/providers/campaigns/index.ts:260  word: 'cpc' becomes 'active'
+  survived  server/src/providers/campaigns/index.ts:260  word: 'cpc' becomes 'paused'
+  survived  server/src/routes/launch.ts:33  word: 'sample' becomes 'published'
+  survived  server/src/routes/launch.ts:41  condition: !row becomes false
+  killed    server/src/routes/launch.ts:90  word: 'meta' becomes 'zod'. exit 1
+  survived  server/src/routes/launch.ts:93  word: 'meta' becomes 'publishing'
+  survived  server/src/routes/launch.ts:129  word: 'cpc' becomes 'meta_ads'
+  survived  server/src/routes/launch.ts:129  word: 'conversions' becomes 'fastify'
+  survived  server/src/routes/launch.ts:139  operand: delete || state.status !== 'publishing'
+  killed    server/src/routes/launch.ts:139  compare: !== becomes ===. exit 1
+  killed    server/src/routes/launch.ts:168  operand: delete && e.message.startsWith('Campaign invariant'). exit 1
+  killed    server/src/routes/launch.ts:168  logic: && becomes ||. exit 1
+  survived  server/src/routes/launch.ts:202  word: 'meta_ads' becomes 'paused'
+  killed    server/src/routes/launch.ts:215  compare: < becomes <=. exit 1
+  killed    server/src/routes/launch.ts:288  word: 'needs_check' becomes 'meta_ads'. exit 1
+  survived  server/src/routes/launch.ts:358  word: 'admin' becomes 'tiktok_ads'
+  survived  server/src/routes/launch.ts:358  word: 'admin' becomes 'publishing'

@@ -126,3 +126,66 @@ describe('TikTok age bands', async () => {
     expect(tiktokAgeGroups(30, 50)).toEqual(['AGE_25_34', 'AGE_35_44', 'AGE_45_54']);
   });
 });
+
+describe('validation keeps every authorization bounded', async () => {
+  const { validateConfig, MAX_DAYS, MIN_DAILY_CENTS } = await import('../src/core/campaign.js');
+  const fields = (o: Partial<CampaignConfig>) => validateConfig(cfg(o)).map(i => i.field);
+  it('a valid config has no issues', () => { expect(validateConfig(cfg())).toEqual([]); });
+  it('the schedule must end, and within the maximum length', () => {
+    expect(fields({ startDate: '2027-01-01', endDate: '2027-03-31' })).toEqual([]); // 90 days
+    expect(MAX_DAYS).toBe(90);
+    expect(fields({ startDate: '2027-01-01', endDate: '2027-04-01' })).toContain('endDate'); // 91 days
+    expect(fields({ endDate: '' })).toContain('endDate');
+    expect(fields({ startDate: '2027-01-08', endDate: '2027-01-07' })).toContain('endDate');
+  });
+  it('budgets below the platform minimum, zero or fractional are refused', () => {
+    const min = MIN_DAILY_CENTS.meta;
+    expect(fields({ dailyBudgetCents: min })).toEqual([]);
+    expect(fields({ dailyBudgetCents: min - 1 })).toContain('dailyBudgetCents');
+    expect(fields({ dailyBudgetCents: 0 })).toContain('dailyBudgetCents');
+    expect(fields({ dailyBudgetCents: 10.5 })).toContain('dailyBudgetCents');
+  });
+  it('destination must be https; ages 18–65 in order; at least one country and creative', () => {
+    expect(fields({ destinationUrl: 'http://shop.example/x' })).toContain('destinationUrl');
+    expect(fields({ ageMin: 17 })).toContain('ageMin');
+    expect(fields({ ageMin: 40, ageMax: 30 })).toContain('ageMin');
+    expect(fields({ countries: [] })).toContain('countries');
+    expect(fields({ creativeIds: [] })).toContain('creativeIds');
+  });
+  it('an invalid config cannot be marked ready, so it can never be authorized', () => {
+    const s = createCampaign(cfg({ endDate: '' }), false);
+    expect(code(() => markReady(s))).toBe('invalid');
+    expect(code(() => authorize({ ...s, status: 'ready' }, { maxSpendCents: 0, ...who }))).toBe('mismatch');
+  });
+});
+
+describe('time, currency and lowering', async () => {
+  const { AUTHORIZATION_TTL_MS, loweredCeiling, validateConfig } = await import('../src/core/campaign.js');
+  it('an authorization older than 24 hours cannot publish', () => {
+    const a = authorized();
+    const at = Date.parse(a.authorization!.approvedAt);
+    expect(beginPublish(a, 'key-fresh-001', { now: new Date(at + AUTHORIZATION_TTL_MS) }).status).toBe('publishing');
+    expect(code(() => beginPublish(a, 'key-stale-001', { now: new Date(at + AUTHORIZATION_TTL_MS + 1) }))).toBe('expired');
+    expect(code(() => beginPublish(a, 'key-future-01', { now: new Date(at - 1) }))).toBe('expired');
+  });
+  it('a start date that slipped into the past is refused at publish time', () => {
+    const a = authorized({ startDate: '2026-12-19', endDate: '2026-12-25' });
+    expect(code(() => beginPublish(a, 'key-late-0001', { now: new Date('2026-12-20T01:00:00Z') }))).toBe('invalid');
+  });
+  it('zero-decimal currencies are refused', () => {
+    expect(validateConfig(cfg({ currency: 'JPY' })).map(i => i.field)).toContain('currency');
+    expect(validateConfig(cfg({ currency: 'EUR' }))).toEqual([]);
+  });
+  it('lowering a live budget lowers the authorized total the provider is held to', () => {
+    const live = publishSucceeded(beginPublish(authorized(), 'key-live-0001'), 'key-live-0001'); // 20.00/day × 7 = 140.00
+    const low = changeLiveBudget(live, 500, undefined, { today: '2027-01-03' }); // 3 days at 20.00 + 4 at 5.00
+    expect(low.authorization!.maxSpendCents).toBe(3 * 2000 + 4 * 500);
+    expect(low.authorization!.dailyBudgetCents).toBe(500);
+    expect(invariantViolations(low)).toEqual([]);
+    expect(changeLiveBudget(live, 500).authorization!.maxSpendCents).toBe(7 * 500);
+    expect(loweredCeiling(cfg(), 2000, 500, '2026-12-01')).toBe(7 * 500); // before the start: the new rate throughout
+    expect(loweredCeiling(cfg(), 2000, 500, '2027-02-01')).toBe(7 * 2000); // after the end: never above the old total
+    // going back up after lowering needs a fresh approval
+    expect(code(() => changeLiveBudget(low, 2000, undefined, { today: '2027-01-03' }))).toBe('needs_authorization');
+  });
+});

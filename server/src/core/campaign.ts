@@ -92,6 +92,8 @@ export const OBJECTIVES: Record<Platform, { id: string; label: string }[]> = {
 /** Conservative platform minimum daily budgets in USD cents; providers can reject higher minimums. */
 export const MIN_DAILY_CENTS: Record<Platform, number> = { meta: 100, tiktok: 2000 };
 export const MAX_DAYS = 90;
+/** Currencies with two decimals that ad budgets may use. Others are refused rather than mis-scaled. */
+export const TWO_DECIMAL_CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'MXN', 'BRL', 'SGD', 'HKD', 'ZAR', 'AED', 'INR'];
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function canonical(value: unknown): string {
@@ -149,6 +151,7 @@ export function validateConfig(c: CampaignConfig, opts: { today?: string } = {})
   if (!Number.isInteger(c.dailyBudgetCents) || c.dailyBudgetCents <= 0) add('dailyBudgetCents', 'Enter a daily budget above zero.');
   else if (c.dailyBudgetCents < (MIN_DAILY_CENTS[c.platform] ?? 100)) add('dailyBudgetCents', `This platform's minimum daily budget is ${(MIN_DAILY_CENTS[c.platform] / 100).toFixed(2)}.`);
   if (!/^[A-Z]{3}$/.test(c.currency)) add('currency', 'Choose a currency.');
+  else if (!TWO_DECIMAL_CURRENCIES.includes(c.currency)) add('currency', `${c.currency} is not supported for ads yet: budgets are kept in cents, and currencies without cents would be off by 100×.`);
   const days = scheduledDays(c);
   if (days === null) add('endDate', 'Set a start and an end date; the end must not be before the start.');
   else if (days > MAX_DAYS) add('endDate', `Keep the schedule within ${MAX_DAYS} days so the maximum spend stays bounded.`);
@@ -211,14 +214,28 @@ export function revokeAuthorization(s: CampaignState): CampaignState {
   return { ...s, authorization: null, status: s.status === 'authorized' ? 'ready' : s.status };
 }
 
-/** Start a publication. Same key twice returns the state unchanged. */
-export function beginPublish(s: CampaignState, key: string): CampaignState {
+/** An authorization is good for this long; after that the owner reviews and confirms again. */
+export const AUTHORIZATION_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Start a publication. Same key twice returns the state unchanged.
+ * With `now`, the config is validated again against today's date (a start
+ * date that slipped into the past is refused) and an authorization older
+ * than AUTHORIZATION_TTL_MS is refused.
+ */
+export function beginPublish(s: CampaignState, key: string, opts: { now?: Date } = {}): CampaignState {
   if (!key || key.length < 8) throw new CampaignError('key', 'A publish request needs an idempotency key.');
   if (s.publications.some(p => p.key === key)) return s;
   if (s.isSample) throw new CampaignError('sample', 'Sample campaigns never publish.');
   if (s.status !== 'authorized' && s.status !== 'failed') throw new CampaignError('state', 'Authorize the campaign before publishing.');
   if (!authorizationCovers(s)) throw new CampaignError('unauthorized', 'The campaign changed after it was authorized. Review and authorize it again.');
   if (s.publications.some(p => p.status !== 'failed')) throw new CampaignError('duplicate', 'This campaign has already been published.');
+  if (opts.now) {
+    const issues = validateConfig(s.config, { today: opts.now.toISOString().slice(0, 10) });
+    if (issues.length) throw new CampaignError('invalid', `${issues.map(i => i.message).join(' ')} Edit the campaign and authorize it again.`);
+    const age = opts.now.getTime() - Date.parse(s.authorization!.approvedAt);
+    if (!(age >= 0 && age <= AUTHORIZATION_TTL_MS)) throw new CampaignError('expired', 'This authorization is more than 24 hours old. Review the campaign and authorize it again.');
+  }
   return { ...s, status: 'publishing', publications: [...s.publications, { key, configHash: s.configHash, status: 'pending' }] };
 }
 
@@ -246,14 +263,20 @@ export function resume(s: CampaignState): CampaignState {
 }
 
 /**
- * Change the daily budget of a live or paused campaign. A change that stays
- * within the existing authorization applies at once; an increase beyond it
- * needs a fresh approval for the exact new maximum.
+ * Change the daily budget of a live or paused campaign.
+ *
+ * Lowering applies at once and also lowers the authorized total, so the
+ * provider-side hard cap really goes down: the new total is what the old
+ * budget could have spent up to today plus the new daily budget for the
+ * remaining days (without `today`, the whole schedule at the new rate).
+ * Raising the total beyond the authorization needs a fresh approval for the
+ * exact new maximum.
  */
 export function changeLiveBudget(
   s: CampaignState,
   dailyBudgetCents: number,
   approval?: { maxSpendCents: number; approvedBy: string; approvedAt: string },
+  opts: { today?: string } = {},
 ): CampaignState {
   if (s.status !== 'published' && s.status !== 'paused') throw new CampaignError('state', 'Only live or paused campaigns take budget changes here.');
   if (!Number.isInteger(dailyBudgetCents) || dailyBudgetCents < (MIN_DAILY_CENTS[s.config.platform] ?? 100)) throw new CampaignError('invalid', 'Enter a daily budget at or above the platform minimum.');
@@ -262,7 +285,8 @@ export function changeLiveBudget(
   const max = maxSpendCents(config)!;
   const a = s.authorization!;
   if (max <= a.maxSpendCents && dailyBudgetCents <= a.dailyBudgetCents) {
-    return { ...s, config, configHash, authorization: { ...a, configHash } };
+    const ceiling = Math.min(a.maxSpendCents, loweredCeiling(s.config, a.dailyBudgetCents, dailyBudgetCents, opts.today));
+    return { ...s, config, configHash, authorization: { ...a, configHash, maxSpendCents: ceiling, dailyBudgetCents, statement: `Budget lowered; total limited to ${(ceiling / 100).toFixed(2)} ${config.currency}.` } };
   }
   if (!approval) throw new CampaignError('needs_authorization', `This raises the maximum spend to ${(max / 100).toFixed(2)} ${config.currency}. Authorize the increase first.`);
   if (approval.maxSpendCents !== max) throw new CampaignError('mismatch', 'The confirmed maximum spend does not match the new budget.');
@@ -270,6 +294,14 @@ export function changeLiveBudget(
     ...s, config, configHash,
     authorization: { ...a, configHash, maxSpendCents: max, dailyBudgetCents, approvedBy: approval.approvedBy, approvedAt: approval.approvedAt, statement: `Budget increase authorized up to ${(max / 100).toFixed(2)} ${config.currency} total.` },
   };
+}
+
+/** Old daily rate for the days already started, new rate for the rest. Never below the new full-schedule maximum. */
+export function loweredCeiling(c: CampaignConfig, oldDaily: number, newDaily: number, today?: string): number {
+  const days = scheduledDays(c)!;
+  let elapsed = 0;
+  if (today && ISO_DATE.test(today)) elapsed = Math.max(0, Math.min(days, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${c.startDate}T00:00:00Z`)) / 86_400_000) + 1));
+  return elapsed * oldDaily + (days - elapsed) * newDaily;
 }
 
 /** Holds in every reachable state. Used by tests and the property checker. */

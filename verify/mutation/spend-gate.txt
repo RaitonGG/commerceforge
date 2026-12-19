@@ -1,0 +1,64 @@
+$ npx vitest run server/test/campaign.test.ts
+mutate spend-gate
+files server/src/core/campaign.ts
+planted 30 of 970 possible edits (sampled, seed 1, at most 30).
+killed    15. The check failed on a planted defect.
+survived  15. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     15 of 30 caught of the defects that ran, 50%.
+
+survivors. Each is a defect the check did not notice.
+  server/src/core/campaign.ts:21  word: 'tiktok' becomes 'draft'
+  server/src/core/campaign.ts:23  word: 'published' becomes 'meta'
+  server/src/core/campaign.ts:23  word: 'paused' becomes 'meta'
+  server/src/core/campaign.ts:37  word: 'automatic' becomes 'meta'
+  server/src/core/campaign.ts:58  word: 'failed' becomes 'tiktok'
+  server/src/core/campaign.ts:86  word: 'Traffic' becomes 'ready'
+  server/src/core/campaign.ts:132  word: 'field' becomes 'draft'
+  server/src/core/campaign.ts:134  compare: > becomes >=
+  server/src/core/campaign.ts:134  word: 'name' becomes 'draft'
+  server/src/core/campaign.ts:155  word: 'startDate' becomes 'authorized'
+  server/src/core/campaign.ts:199  operand: delete max === null ||
+  server/src/core/campaign.ts:233  word: 'state' becomes 'meta'
+  server/src/core/campaign.ts:238  word: 'state' becomes 'ready'
+  server/src/core/campaign.ts:258  word: 'state' becomes 'authorized'
+  server/src/core/campaign.ts:259  word: 'invalid' becomes 'tiktok'
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  server/src/core/campaign.ts:21  word: 'tiktok' becomes 'draft'
+  survived  server/src/core/campaign.ts:23  word: 'published' becomes 'meta'
+  survived  server/src/core/campaign.ts:23  word: 'paused' becomes 'meta'
+  survived  server/src/core/campaign.ts:37  word: 'automatic' becomes 'meta'
+  survived  server/src/core/campaign.ts:58  word: 'failed' becomes 'tiktok'
+  survived  server/src/core/campaign.ts:86  word: 'Traffic' becomes 'ready'
+  killed    server/src/core/campaign.ts:107  word: 'sha256' becomes 'tiktok'. exit 1
+  survived  server/src/core/campaign.ts:132  word: 'field' becomes 'draft'
+  survived  server/src/core/campaign.ts:134  compare: > becomes >=
+  survived  server/src/core/campaign.ts:134  word: 'name' becomes 'draft'
+  killed    server/src/core/campaign.ts:140  word: 'creativeIds' becomes 'tiktok'. exit 1
+  killed    server/src/core/campaign.ts:148  compare: < becomes <=. exit 1
+  killed    server/src/core/campaign.ts:148  word: 'ageMin' becomes 'authorized'. exit 1
+  killed    server/src/core/campaign.ts:150  condition: c.dailyBudgetCents < (MIN_DAILY_CENTS[c.platform] ?? 100) becomes false. exit 1
+  survived  server/src/core/campaign.ts:155  word: 'startDate' becomes 'authorized'
+  killed    server/src/core/campaign.ts:186  condition: issues.length becomes false. exit 1
+  killed    server/src/core/campaign.ts:186  word: 'invalid' becomes 'authorized'. exit 1
+  survived  server/src/core/campaign.ts:199  operand: delete max === null ||
+  killed    server/src/core/campaign.ts:199  word: 'mismatch' becomes 'authorized'. exit 1
+  killed    server/src/core/campaign.ts:219  word: 'authorized' becomes 'tiktok'. exit 1
+  killed    server/src/core/campaign.ts:219  throw: delete throw new CampaignError('state', 'Authorize the campaign before publishing.');. exit 1
+  killed    server/src/core/campaign.ts:220  condition: !authorizationCovers(s) becomes true. exit 1
+  killed    server/src/core/campaign.ts:222  word: 'pending' becomes 'authorized'. exit 1
+  killed    server/src/core/campaign.ts:227  word: 'publishing' becomes 'tiktok'. exit 1
+  survived  server/src/core/campaign.ts:233  word: 'state' becomes 'meta'
+  survived  server/src/core/campaign.ts:238  word: 'state' becomes 'ready'
+  killed    server/src/core/campaign.ts:245  word: 'published' becomes 'authorized'. exit 1
+  survived  server/src/core/campaign.ts:258  word: 'state' becomes 'authorized'
+  survived  server/src/core/campaign.ts:259  word: 'invalid' becomes 'tiktok'
+  killed    server/src/core/campaign.ts:267  word: 'needs_authorization' becomes 'authorized'. exit 1

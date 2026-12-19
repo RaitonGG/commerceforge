@@ -44,7 +44,7 @@ export function prefillEconomics(currency: string, offer: SupplierOffer | null, 
     dutiesBps: base.dutiesBps ?? 0,
     refundAllowanceBps: base.refundAllowanceBps ?? 300,
     otherCents: base.otherCents ?? 0,
-    assumedCpaCents: base.assumedCpaCents ?? (price !== null ? Math.round(price * 0.35) : null),
+    assumedCpaCents: base.assumedCpaCents ?? null, // never guessed: after-ads profit stays unavailable until you enter one
     confirmed: {
       ...(base.confirmed ?? {}),
       productCostCents: cost !== null,

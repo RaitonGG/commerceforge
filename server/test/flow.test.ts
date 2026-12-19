@@ -127,6 +127,7 @@ describe('real project: authorization gate over HTTP', () => {
   const metaStub: FetchImpl = async (url, init) => {
     calls.push(url);
     if (init?.body) posts.push({ url, body: new URLSearchParams(String(init.body)) });
+    if (!init?.body && /\/act_1\?/.test(url)) return { status: 200, text: JSON.stringify({ id: 'act_1', currency: 'EUR' }) };
     return { status: 200, text: JSON.stringify({ id: `obj_${++n}` }) };
   };
 
@@ -194,5 +195,74 @@ describe('real project: authorization gate over HTTP', () => {
     expect(view.campaigns[0].status).toBe('published');
     // a different key after publication creates nothing
     expect((await owner.post(`/api/campaigns/${campaignId}/publish`, { key: 'k-again-00001' })).statusCode).toBe(409);
+  });
+});
+
+describe('an uncertain publish blocks every retry until the owner checks the ad account', () => {
+  let t: Awaited<ReturnType<typeof makeApp>>;
+  let owner: Client;
+  let created = 0;
+  const failingSwitch: FetchImpl = async (url, init) => {
+    const body = new URLSearchParams(String(init?.body ?? ''));
+    if (!init?.body && /\/act_1\?/.test(url)) return { status: 200, text: '{"currency":"EUR"}' };
+    if (url.endsWith('/campaigns')) { created++; return { status: 200, text: '{"id":"camp"}' }; }
+    if (url.endsWith('/camp')) return { status: 500, text: `{"error":{"message":"${body.get('status')} failed"}}` };
+    return { status: 200, text: `{"id":"o${Math.random().toString(36).slice(2)}"}` };
+  };
+  beforeAll(async () => { t = await makeApp({ fetch: failingSwitch, cfg: { devAllowLive: true } }); owner = new Client(t.app); await owner.signup(); });
+  afterAll(async () => { await t.close(); });
+
+  it('keeps the created IDs, refuses a new key, refuses a job re-run, and frees publishing only after the owner confirms', async () => {
+    const p = (await owner.post('/api/projects', { name: 'Uncertain', market: 'DE', currency: 'EUR' })).data;
+    await owner.put('/api/integrations/meta_ads', { accessToken: 'test-token-not-real', adAccountId: 'act_1', pageId: '1' });
+    const d = (await owner.post(`/api/projects/${p.id}/campaigns`, { platform: 'meta' })).data;
+    // This project has no generated content, so build a valid authorized state with the pure functions.
+    const st = JSON.parse(t.ctx.db.get<{ state: string }>('SELECT state FROM campaigns WHERE id = ?', d.id)!.state);
+    const core = await import('../src/core/campaign.js');
+    const ready = { ...core.createCampaign({ ...st.config, destinationUrl: 'https://real-store.example/p', countries: ['DE'], primaryText: 'Primary', headline: 'Headline', creativeIds: ['x'] }, false), status: 'ready' as const };
+    expect(core.validateConfig(ready.config, { today: new Date().toISOString().slice(0, 10) })).toEqual([]);
+    const auth = core.authorize(ready, { maxSpendCents: core.maxSpendCents(ready.config)!, approvedBy: 'u', approvedAt: new Date().toISOString() });
+    t.ctx.db.run('UPDATE campaigns SET state = ? WHERE id = ?', JSON.stringify(auth), d.id);
+    t.ctx.db.run(`INSERT INTO creatives (id, project_id, title, angle, status, current_version, approved_version, created_at, updated_at) VALUES ('x', ?, 'x', 'x', 'approved', 1, 1, ?, ?)`, p.id, now(), now());
+    t.ctx.db.run(`INSERT INTO creative_versions (creative_id, version, content, note, generator, created_at) VALUES ('x', 1, '{}', 'seed', 'test', ?)`, now());
+
+    const r = await owner.post(`/api/campaigns/${d.id}/publish`, { key: 'k-uncertain-01' });
+    expect(r.statusCode, r.body).toBe(200);
+    await t.ctx.jobs.drain();
+    const pub = t.ctx.db.get<{ status: string; external_ids: string; error: string }>('SELECT * FROM campaign_publications WHERE idempotency_key = ?', 'k-uncertain-01')!;
+    expect(pub.status).toBe('needs_check');
+    expect(JSON.parse(pub.external_ids).campaign).toBe('camp');
+    expect(pub.error).toMatch(/Check the campaign in your ad account/);
+    expect(created).toBe(1);
+
+    const again = await owner.post(`/api/campaigns/${d.id}/publish`, { key: 'k-uncertain-02' });
+    expect(again.statusCode).toBe(409);
+    expect(again.data.code ?? again.data.error?.code ?? again.body).toMatch(/needs_check/);
+    const job = t.ctx.db.get<{ id: string }>(`SELECT id FROM jobs WHERE kind = 'campaign.publish'`)!;
+    expect((await owner.post(`/api/jobs/${job.id}/retry`)).statusCode).toBe(409);
+    expect(created).toBe(1);
+
+    expect((await owner.post(`/api/campaigns/${d.id}/publications/k-uncertain-01/checked`, { confirm: true })).statusCode).toBe(200);
+    expect(t.ctx.db.get<{ status: string }>('SELECT status FROM campaign_publications WHERE idempotency_key = ?', 'k-uncertain-01')!.status).toBe('failed');
+  });
+
+  it('a publish interrupted by a restart is never re-run and is marked for a check', async () => {
+    const p = (await owner.post('/api/projects', { name: 'Interrupted', market: 'DE', currency: 'EUR' })).data;
+    const d = (await owner.post(`/api/projects/${p.id}/campaigns`, { platform: 'meta' })).data;
+    const core = await import('../src/core/campaign.js');
+    const st = JSON.parse(t.ctx.db.get<{ state: string }>('SELECT state FROM campaigns WHERE id = ?', d.id)!.state);
+    const ready = { ...core.createCampaign({ ...st.config, destinationUrl: 'https://real-store.example/p', creativeIds: ['x'] }, false), status: 'ready' as const };
+    const auth = core.authorize(ready, { maxSpendCents: core.maxSpendCents(ready.config)!, approvedBy: 'u', approvedAt: new Date().toISOString() });
+    const publishing = core.beginPublish(auth, 'k-interrupt-1');
+    t.ctx.db.run('UPDATE campaigns SET state = ? WHERE id = ?', JSON.stringify(publishing), d.id);
+    t.ctx.db.run(`INSERT INTO campaign_publications (id, campaign_id, idempotency_key, config_hash, status, created_at, updated_at) VALUES ('pub_i', ?, 'k-interrupt-1', ?, 'pending', ?, ?)`, d.id, publishing.configHash, now(), now());
+    // no job row at all: as after a crash between the insert and the job, or a job failed by recovery
+    const before = created;
+    const launch = (await owner.get(`/api/projects/${p.id}/launch`)).data;
+    const c = launch.campaigns.find((x: any) => x.id === d.id);
+    expect(c.status).toBe('failed');
+    expect(c.publications[0].status).toBe('needs_check');
+    expect((await owner.post(`/api/campaigns/${d.id}/publish`, { key: 'k-interrupt-2' })).statusCode).toBe(409);
+    expect(created).toBe(before);
   });
 });

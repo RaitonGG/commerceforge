@@ -1,0 +1,64 @@
+$ npx vitest run server/test/flow.test.ts -t 'five stages'
+mutate tenancy-and-csrf
+files server/src/app.ts, server/src/http/auth.ts, server/src/services/projects.ts
+planted 25 of 840 possible edits (sampled, seed 1, at most 25).
+killed    5. The check failed on a planted defect.
+survived  20. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     5 of 25 caught of the defects that ran, 20%.
+
+survivors. Each is a defect the check did not notice.
+  server/src/app.ts:56  word: 'referrer-policy' becomes 'zod'
+  server/src/app.ts:60  word: 'no-store' becomes 'fastify'
+  server/src/app.ts:83  number: 409 becomes 410
+  server/src/app.ts:89  number: 500 becomes 501
+  server/src/app.ts:114  word: 'cache-control' becomes 'string'
+  server/src/app.ts:118  word: 'content-security-policy' becomes 'true'
+  server/src/app.ts:121  word: 'content-type' becomes 'zod'
+  server/src/app.ts:125  number: 404 becomes 405
+  server/src/http/auth.ts:9  word: 'owner' becomes 'lax'
+  server/src/http/auth.ts:17  word: 'cf_session' becomes 'owner'
+  server/src/http/auth.ts:51  throw: throw new HttpError(403, 'Your role does not allow this action.'); becomes return req;
+  server/src/http/auth.ts:64  number: 200 becomes 201
+  server/src/http/auth.ts:85  word: 'usr' becomes 'zod'
+  server/src/http/auth.ts:100  number: 8 becomes 9
+  server/src/http/auth.ts:108  compare: < becomes <=
+  server/src/http/auth.ts:112  boolean: true becomes false
+  server/src/services/projects.ts:96  compare: < becomes <=
+  server/src/services/projects.ts:99  word: 'create' becomes 'build'
+  server/src/services/projects.ts:116  word: 'publishing' becomes 'sha256'
+  server/src/services/projects.ts:118  word: 'publishing' becomes 'source'
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  server/src/app.ts:56  word: 'referrer-policy' becomes 'zod'
+  survived  server/src/app.ts:60  word: 'no-store' becomes 'fastify'
+  survived  server/src/app.ts:83  number: 409 becomes 410
+  survived  server/src/app.ts:89  number: 500 becomes 501
+  survived  server/src/app.ts:114  word: 'cache-control' becomes 'string'
+  survived  server/src/app.ts:118  word: 'content-security-policy' becomes 'true'
+  survived  server/src/app.ts:121  word: 'content-type' becomes 'zod'
+  survived  server/src/app.ts:125  number: 404 becomes 405
+  survived  server/src/http/auth.ts:9  word: 'owner' becomes 'lax'
+  survived  server/src/http/auth.ts:17  word: 'cf_session' becomes 'owner'
+  survived  server/src/http/auth.ts:51  throw: throw new HttpError(403, 'Your role does not allow this action.'); becomes return req;
+  survived  server/src/http/auth.ts:64  number: 200 becomes 201
+  killed    server/src/http/auth.ts:69  compare: < becomes <=. exit 1
+  killed    server/src/http/auth.ts:82  compare: > becomes >=. exit 1
+  survived  server/src/http/auth.ts:85  word: 'usr' becomes 'zod'
+  survived  server/src/http/auth.ts:100  number: 8 becomes 9
+  killed    server/src/http/auth.ts:101  compare: > becomes >=. exit 1
+  survived  server/src/http/auth.ts:108  compare: < becomes <=
+  survived  server/src/http/auth.ts:112  boolean: true becomes false
+  killed    server/src/services/projects.ts:95  compare: < becomes <=. exit 1
+  survived  server/src/services/projects.ts:96  compare: < becomes <=
+  survived  server/src/services/projects.ts:99  word: 'create' becomes 'build'
+  survived  server/src/services/projects.ts:116  word: 'publishing' becomes 'sha256'
+  survived  server/src/services/projects.ts:118  word: 'publishing' becomes 'source'
+  killed    server/src/services/projects.ts:148  compare: < becomes <=. exit 1

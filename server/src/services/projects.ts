@@ -96,7 +96,7 @@ export function snapshot(ctx: AppCtx, p: ProjectRow): PipelineSnapshot {
   const camps = ctx.db.all<{ state: string; based_on: string | null }>('SELECT state, based_on FROM campaigns WHERE project_id = ?', p.id).map(c => ({ s: json<CampaignState>(c.state, {} as CampaignState), based: c.based_on }));
   const cbasis = campaignBasis(ctx, p);
   const jobs = ctx.db.all<{ kind: string; status: string }>(`SELECT kind, status FROM jobs j WHERE project_id = ? AND created_at = (SELECT MAX(created_at) FROM jobs WHERE project_id = j.project_id AND kind = j.kind)`, p.id);
-  const stageOf: Record<string, StageId> = { 'source.search': 'source', 'build.generate': 'build', 'build.publish': 'build', 'create.analyze': 'create', 'create.concepts': 'create', 'launch.publish': 'launch', 'discover.search': 'discover' };
+  const stageOf: Record<string, StageId> = { 'source.search': 'source', 'build.generate': 'build', 'build.publish': 'build', 'create.analyze': 'create', 'create.concepts': 'create', 'campaign.publish': 'launch', 'discover.search': 'discover' };
   const jobState: PipelineSnapshot['jobs'] = {};
   for (const j of jobs) {
     const st = stageOf[j.kind];

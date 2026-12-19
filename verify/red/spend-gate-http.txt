@@ -1,0 +1,60 @@
+# made by 100x verify mutate
+# command: npx vitest run server/test/flow.test.ts -t 'authorization gate'
+# defect: server/src/providers/campaigns/index.ts:52 word: 'meta_ads' becomes 'paused'
+# exit: 1
+# digest: 49b0d0bb60a42ffe
+FAIL  spend-gate-http. a planted defect made the check fail at server/src/providers/campaigns/index.ts:52: word: 'meta_ads' becomes 'paused' (exit 1)
+RUN  v5.1.2 <project>
+
+(node:73042) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ server/test/flow.test.ts (9 tests | 2 failed | 7 skipped) 153ms
+   ❯ real project: authorization gate over HTTP (2)
+     × refuses publishing before connection and authorization 46ms
+     × budget raised after authorization is refused; same key publishes once 27ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  server/test/flow.test.ts > real project: authorization gate over HTTP > refuses publishing before connection and authorization
+AssertionError: expected 412 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 412
+
+ ❯ server/test/flow.test.ts:158:109
+    156|     expect((await owner.post(`/api/campaigns/${campaignId}/publish`, {…
+    157|     await owner.put('/api/integrations/meta_ads', { accessToken: 'test…
+    158|     expect((await owner.post(`/api/campaigns/${campaignId}/publish`, {…
+       |                                                                                                             ^
+    159|     expect(calls.length).toBe(0);
+    160|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  server/test/flow.test.ts > real project: authorization gate over HTTP > budget raised after authorization is refused; same key publishes once
+AssertionError: expected 412 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 412
+
+ ❯ server/test/flow.test.ts:170:109
+    168|     const raised = await owner.put(`/api/campaigns/${campaignId}`, { d…
+    169|     expect(raised.data.authorization).toBeNull();
+    170|     expect((await owner.post(`/api/campaigns/${campaignId}/publish`, {…
+       |                                                                                                             ^
+    171|     expect(calls.length).toBe(0);
+    172|     // re-validate and authorize at the new maximum, then publish twic…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 7 skipped (9)
+   Start at  01:35:54
+   Duration  565ms (transform 44%, tests 33%, import 23%)

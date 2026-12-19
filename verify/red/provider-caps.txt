@@ -1,0 +1,48 @@
+# made by 100x verify mutate
+# command: npx vitest run server/test/adapters.test.ts
+# defect: server/src/providers/campaigns/index.ts:27 condition: !token becomes true
+# exit: 1
+# digest: c4a1c95969955766
+FAIL  provider-caps. a planted defect made the check fail at server/src/providers/campaigns/index.ts:27: condition: !token becomes true (exit 1)
+RUN  v5.1.2 <project>
+
+ ❯ server/test/adapters.test.ts (4 tests | 2 failed) 5ms
+   ❯ Meta publish (2)
+     × below Meta’s spend-cap minimum, the ad set lifetime budget is the cap; activation comes last 2ms
+     × at or above the minimum, the campaign also gets a spend cap equal to the maximum 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  server/test/adapters.test.ts > Meta publish > below Meta’s spend-cap minimum, the ad set lifetime budget is the cap; activation comes last
+Error: Connect a Meta ad account first.
+ ❯ metaCall server/src/providers/campaigns/index.ts:27:19
+     25| async function metaCall(ctx: ProviderContext, method: 'GET' | 'POST', …
+     26|   const token = ctx.credentials?.accessToken;
+     27|   if (true) throw new ProviderError('missing_credentials', 'Connect a …
+       |                   ^
+     28|   const version = ctx.credentials?.apiVersion || 'v27.0';
+     29|   const body = new URLSearchParams({ ...params, access_token: token });
+ ❯ Object.publish server/src/providers/campaigns/index.ts:73:28
+ ❯ server/test/adapters.test.ts:53:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  server/test/adapters.test.ts > Meta publish > at or above the minimum, the campaign also gets a spend cap equal to the maximum
+Error: Connect a Meta ad account first.
+ ❯ metaCall server/src/providers/campaigns/index.ts:27:19
+     25| async function metaCall(ctx: ProviderContext, method: 'GET' | 'POST', …
+     26|   const token = ctx.credentials?.accessToken;
+     27|   if (true) throw new ProviderError('missing_credentials', 'Connect a …
+       |                   ^
+     28|   const version = ctx.credentials?.apiVersion || 'v27.0';
+     29|   const body = new URLSearchParams({ ...params, access_token: token });
+ ❯ Object.publish server/src/providers/campaigns/index.ts:73:28
+ ❯ server/test/adapters.test.ts:68:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  01:36:54
+   Duration  154ms (transform 70%, import 15%, tests 11%, worker 4%)

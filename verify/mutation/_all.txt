@@ -1,0 +1,144 @@
+mutate --all
+4 of 4 properties measured in 4 runs. Properties with the same command, the same covered code and the same level are one run.
+
+From the weakest check to the strongest.
+score  killed  survived  planted  properties
+   8%       2        23       25  spend-gate-http
+  16%       4        21       25  economics-exact
+  20%       5        20       25  tenancy-and-csrf
+  36%       9        16       25  spend-gate
+
+run 1 of 4. 1 property: spend-gate
+$ npx vitest run server/test/campaign.test.ts
+mutate spend-gate
+files server/src/core/campaign.ts
+planted 25 of 970 possible edits (sampled, seed 1, at most 25).
+killed    9. The check failed on a planted defect.
+survived  16. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     9 of 25 caught of the defects that ran, 36%.
+
+survivors. Each is a defect the check did not notice.
+  server/src/core/campaign.ts:21  word: 'tiktok' becomes 'draft'
+  server/src/core/campaign.ts:23  word: 'published' becomes 'meta'
+  server/src/core/campaign.ts:37  word: 'automatic' becomes 'meta'
+  server/src/core/campaign.ts:58  word: 'failed' becomes 'tiktok'
+  server/src/core/campaign.ts:132  word: 'field' becomes 'draft'
+  server/src/core/campaign.ts:134  compare: > becomes >=
+  server/src/core/campaign.ts:134  word: 'name' becomes 'draft'
+  server/src/core/campaign.ts:148  word: 'ageMin' becomes 'authorized'
+  server/src/core/campaign.ts:150  condition: c.dailyBudgetCents < (MIN_DAILY_CENTS[c.platform] ?? 100) becomes false
+  server/src/core/campaign.ts:186  condition: issues.length becomes false
+  server/src/core/campaign.ts:186  word: 'invalid' becomes 'authorized'
+  server/src/core/campaign.ts:199  operand: delete max === null ||
+  server/src/core/campaign.ts:233  word: 'state' becomes 'meta'
+  server/src/core/campaign.ts:238  word: 'state' becomes 'ready'
+  server/src/core/campaign.ts:258  word: 'state' becomes 'authorized'
+  server/src/core/campaign.ts:259  word: 'invalid' becomes 'tiktok'
+
+run 2 of 4. 1 property: spend-gate-http
+$ npx vitest run server/test/flow.test.ts -t 'authorization gate'
+mutate spend-gate-http
+files server/src/providers/campaigns/index.ts, server/src/routes/launch.ts
+planted 25 of 1564 possible edits (sampled, seed 1, at most 25).
+killed    2. The check failed on a planted defect.
+survived  23. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     2 of 25 caught of the defects that ran, 8%.
+
+survivors. Each is a defect the check did not notice.
+  server/src/providers/campaigns/index.ts:25  word: 'GET' becomes 'meta_ads'
+  server/src/providers/campaigns/index.ts:27  word: 'missing_credentials' becomes 'meta_ads'
+  server/src/providers/campaigns/index.ts:43  number: 100 becomes 101
+  server/src/providers/campaigns/index.ts:77  word: 'OUTCOME_AWARENESS' becomes 'active'
+  server/src/providers/campaigns/index.ts:97  word: 'ad_' becomes 'POST'
+  server/src/providers/campaigns/index.ts:108  word: 'GET' becomes 'POST'
+  server/src/providers/campaigns/index.ts:113  word: 'purchase' becomes 'active'
+  server/src/providers/campaigns/index.ts:122  arithmetic: / becomes *
+  server/src/providers/campaigns/index.ts:157  boolean: false becomes true
+  server/src/providers/campaigns/index.ts:176  word: 'BUDGET_MODE_DAY' becomes 'active'
+  server/src/providers/campaigns/index.ts:179  word: 'REACH' becomes 'paused'
+  server/src/providers/campaigns/index.ts:193  word: 'AUCTION_CAMPAIGN' becomes 'paused'
+  server/src/routes/launch.ts:34  word: 'sample' becomes 'tiktok_ads'
+  server/src/routes/launch.ts:34  word: 'invalid' becomes 'tiktok_ads'
+  server/src/routes/launch.ts:123  word: 'failed' becomes 'zod'
+  server/src/routes/launch.ts:198  number: 50 becomes 51
+  server/src/routes/launch.ts:199  word: 'feeds' becomes 'meta_ads'
+  server/src/routes/launch.ts:232  word: 'admin' becomes 'tiktok_ads'
+  server/src/routes/launch.ts:262  throw: delete throw new HttpError(409, 'This request key belongs to another campaign.');
+  server/src/routes/launch.ts:264  word: 'sample' becomes 'meta_ads'
+  server/src/routes/launch.ts:264  word: 'sample' becomes 'publishing'
+  server/src/routes/launch.ts:296  word: 'paused' becomes 'publishing'
+  server/src/routes/launch.ts:352  throw: delete throw new HttpError(409, 'Pause the campaign in the ad platform first; live campaigns are kept...
+
+run 3 of 4. 1 property: economics-exact
+$ npx vitest run server/test/economics.test.ts
+mutate economics-exact
+files server/src/core/economics.ts, server/src/routes/source.ts
+planted 25 of 523 possible edits (sampled, seed 1, at most 25).
+killed    4. The check failed on a planted defect.
+survived  21. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     4 of 25 caught of the defects that ran, 16%.
+
+survivors. Each is a defect the check did not notice.
+  server/src/core/economics.ts:21  word: 'confirmed' becomes 'shippingCents'
+  server/src/core/economics.ts:25  word: 'productCostCents' becomes 'packagingCents'
+  server/src/core/economics.ts:59  word: 'number' becomes 'confirmed'
+  server/src/core/economics.ts:63  word: 'dutiesBps' becomes 'currency'
+  server/src/core/economics.ts:65  logic: && becomes ||
+  server/src/core/economics.ts:67  operand: delete && i.priceCents === 0
+  server/src/core/economics.ts:81  logic: && becomes ||
+  server/src/core/economics.ts:85  word: 'productCostCents' becomes 'currency'
+  server/src/core/economics.ts:85  word: 'productCostCents' becomes 'paymentFeeBps'
+  server/src/core/economics.ts:86  word: 'Shipping' becomes 'priceCents'
+  server/src/core/economics.ts:112  number: 0 becomes 1
+  server/src/routes/source.ts:19  number: 99 becomes 100
+  server/src/routes/source.ts:80  throw: throw new PermanentJobError('Choose a product in Discover first.'); becomes return job;
+  server/src/routes/source.ts:96  word: 'sample' becomes 'aliexpress'
+  server/src/routes/source.ts:113  operand: delete && p.is_sample
+  server/src/routes/source.ts:113  logic: && becomes ||
+  server/src/routes/source.ts:114  word: 'sample' becomes 'backup'
+  server/src/routes/source.ts:114  logic: && becomes ||
+  server/src/routes/source.ts:123  word: 'supplier_results' becomes 'zod'
+  server/src/routes/source.ts:141  throw: delete throw new HttpError(404, 'Offer not found in this project.');
+  server/src/routes/source.ts:185  condition: !sel?.primary_offer_id becomes false
+
+run 4 of 4. 1 property: tenancy-and-csrf
+$ npx vitest run server/test/flow.test.ts -t 'five stages'
+mutate tenancy-and-csrf
+files server/src/app.ts, server/src/http/auth.ts, server/src/services/projects.ts
+planted 25 of 840 possible edits (sampled, seed 1, at most 25).
+killed    5. The check failed on a planted defect.
+survived  20. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     5 of 25 caught of the defects that ran, 20%.
+
+survivors. Each is a defect the check did not notice.
+  server/src/app.ts:56  word: 'referrer-policy' becomes 'zod'
+  server/src/app.ts:60  word: 'no-store' becomes 'fastify'
+  server/src/app.ts:83  number: 409 becomes 410
+  server/src/app.ts:89  number: 500 becomes 501
+  server/src/app.ts:114  word: 'cache-control' becomes 'string'
+  server/src/app.ts:118  word: 'content-security-policy' becomes 'true'
+  server/src/app.ts:121  word: 'content-type' becomes 'zod'
+  server/src/app.ts:125  number: 404 becomes 405
+  server/src/http/auth.ts:9  word: 'owner' becomes 'lax'
+  server/src/http/auth.ts:17  word: 'cf_session' becomes 'owner'
+  server/src/http/auth.ts:51  throw: throw new HttpError(403, 'Your role does not allow this action.'); becomes return req;
+  server/src/http/auth.ts:64  number: 200 becomes 201
+  server/src/http/auth.ts:85  word: 'usr' becomes 'zod'
+  server/src/http/auth.ts:100  number: 8 becomes 9
+  server/src/http/auth.ts:108  compare: < becomes <=
+  server/src/http/auth.ts:112  boolean: true becomes false
+  server/src/services/projects.ts:96  compare: < becomes <=
+  server/src/services/projects.ts:99  word: 'create' becomes 'build'
+  server/src/services/projects.ts:116  word: 'publishing' becomes 'sha256'
+  server/src/services/projects.ts:118  word: 'publishing' becomes 'source'
+
+next. Read the survivors, the weakest check first. For each one that is a gap in the check, add a case that fails with that defect in, then run this again. --min <percent> makes a score under it exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.

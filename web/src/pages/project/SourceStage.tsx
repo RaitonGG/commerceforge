@@ -159,7 +159,7 @@ function EconomicsPanel({ p, data, onSaved }: { p: any; data: any; onSaved: () =
           </details>
         )}
         {preview?.sensitivity && <Sensitivity s={preview.sensitivity} cur={cur} />}
-        <div className="row small muted top" style={{ gap: 6 }}><Info size={14} style={{ marginTop: 2 }} aria-hidden /><span>Exact integer-cent arithmetic. “Estimate” values are defaults until you change them.</span></div>
+        <div className="row small muted top" style={{ gap: 6 }}><Info size={14} style={{ marginTop: 2 }} aria-hidden /><span>Exact integer-cent arithmetic. Fields marked “Estimate” are starting assumptions (payment fee 2.9% + 0.30, refunds 3%, no duties, packaging, platform fee or other costs), so margin and break-even include them until you enter your own figures. CPA is never assumed.</span></div>
         <Button variant="filled" icon={<Save size={18} />} disabled={!dirty} loading={save.isPending} onClick={() => save.mutate()}>{dirty ? 'Save economics' : 'Saved'}</Button>
       </div>
     </section>

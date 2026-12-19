@@ -1,0 +1,74 @@
+$ npx vitest run server/test/adapters.test.ts
+mutate provider-caps
+files server/src/providers/campaigns/index.ts
+planted 30 of 980 possible edits (sampled, seed 1, at most 30).
+killed    5. The check failed on a planted defect.
+survived  25. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     5 of 30 caught of the defects that ran, 16.7%.
+
+survivors. Each is a defect the check did not notice.
+  server/src/providers/campaigns/index.ts:17  word: 'active' becomes 'paused'
+  server/src/providers/campaigns/index.ts:25  word: 'POST' becomes 'GET'
+  server/src/providers/campaigns/index.ts:33  word: 'POST' becomes 'missing_credentials'
+  server/src/providers/campaigns/index.ts:52  word: 'implemented_unverified' becomes 'POST'
+  server/src/providers/campaigns/index.ts:72  word: 'meta_ads' becomes 'active'
+  server/src/providers/campaigns/index.ts:83  word: 'stories_reels' becomes 'paused'
+  server/src/providers/campaigns/index.ts:83  word: 'facebook' becomes 'meta_ads'
+  server/src/providers/campaigns/index.ts:84  word: 'PURCHASE' becomes 'GET'
+  server/src/providers/campaigns/index.ts:101  word: 'ACTIVE' becomes 'POST'
+  server/src/providers/campaigns/index.ts:108  word: 'maximum' becomes 'missing_credentials'
+  server/src/providers/campaigns/index.ts:128  word: 'missing_credentials' becomes 'GET'
+  server/src/providers/campaigns/index.ts:128  word: 'meta_ads' becomes 'content-type'
+  server/src/providers/campaigns/index.ts:130  number: 1 becomes 0
+  server/src/providers/campaigns/index.ts:142  word: 'Access-Token' becomes 'POST'
+  server/src/providers/campaigns/index.ts:145  word: 'rate_limited' becomes 'active'
+  server/src/providers/campaigns/index.ts:156  word: 'accessToken' becomes 'missing_credentials'
+  server/src/providers/campaigns/index.ts:157  word: 'advertiserId' becomes 'meta_ads'
+  server/src/providers/campaigns/index.ts:158  word: 'locationIds' becomes 'active'
+  server/src/providers/campaigns/index.ts:158  word: 'locationIds' becomes 'missing_credentials'
+  server/src/providers/campaigns/index.ts:178  word: 'REACH' becomes 'missing_credentials'
+  server/src/providers/campaigns/index.ts:179  compare: === becomes !==
+  server/src/providers/campaigns/index.ts:179  word: 'PLACEMENT_TYPE_AUTOMATIC' becomes 'missing_credentials'
+  server/src/providers/campaigns/index.ts:186  word: 'POST' becomes 'missing_credentials'
+  server/src/providers/campaigns/index.ts:193  word: 'BASIC' becomes 'meta_ads'
+  server/src/providers/campaigns/index.ts:204  compare: !== becomes ===
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  server/src/providers/campaigns/index.ts:17  word: 'active' becomes 'paused'
+  survived  server/src/providers/campaigns/index.ts:25  word: 'POST' becomes 'GET'
+  killed    server/src/providers/campaigns/index.ts:27  condition: !token becomes true. exit 1
+  survived  server/src/providers/campaigns/index.ts:33  word: 'POST' becomes 'missing_credentials'
+  killed    server/src/providers/campaigns/index.ts:43  word: 'AGE_25_34' becomes 'GET'. exit 1
+  killed    server/src/providers/campaigns/index.ts:43  word: 'AGE_35_44' becomes 'GET'. exit 1
+  survived  server/src/providers/campaigns/index.ts:52  word: 'implemented_unverified' becomes 'POST'
+  survived  server/src/providers/campaigns/index.ts:72  word: 'meta_ads' becomes 'active'
+  survived  server/src/providers/campaigns/index.ts:83  word: 'stories_reels' becomes 'paused'
+  survived  server/src/providers/campaigns/index.ts:83  word: 'facebook' becomes 'meta_ads'
+  survived  server/src/providers/campaigns/index.ts:84  word: 'PURCHASE' becomes 'GET'
+  survived  server/src/providers/campaigns/index.ts:101  word: 'ACTIVE' becomes 'POST'
+  survived  server/src/providers/campaigns/index.ts:108  word: 'maximum' becomes 'missing_credentials'
+  survived  server/src/providers/campaigns/index.ts:128  word: 'missing_credentials' becomes 'GET'
+  survived  server/src/providers/campaigns/index.ts:128  word: 'meta_ads' becomes 'content-type'
+  survived  server/src/providers/campaigns/index.ts:130  number: 1 becomes 0
+  killed    server/src/providers/campaigns/index.ts:140  compare: === becomes !==. exit 1
+  survived  server/src/providers/campaigns/index.ts:142  word: 'Access-Token' becomes 'POST'
+  survived  server/src/providers/campaigns/index.ts:145  word: 'rate_limited' becomes 'active'
+  survived  server/src/providers/campaigns/index.ts:156  word: 'accessToken' becomes 'missing_credentials'
+  survived  server/src/providers/campaigns/index.ts:157  word: 'advertiserId' becomes 'meta_ads'
+  survived  server/src/providers/campaigns/index.ts:158  word: 'locationIds' becomes 'active'
+  survived  server/src/providers/campaigns/index.ts:158  word: 'locationIds' becomes 'missing_credentials'
+  killed    server/src/providers/campaigns/index.ts:173  word: 'BUDGET_MODE_TOTAL' becomes 'active'. exit 1
+  survived  server/src/providers/campaigns/index.ts:178  word: 'REACH' becomes 'missing_credentials'
+  survived  server/src/providers/campaigns/index.ts:179  compare: === becomes !==
+  survived  server/src/providers/campaigns/index.ts:179  word: 'PLACEMENT_TYPE_AUTOMATIC' becomes 'missing_credentials'
+  survived  server/src/providers/campaigns/index.ts:186  word: 'POST' becomes 'missing_credentials'
+  survived  server/src/providers/campaigns/index.ts:193  word: 'BASIC' becomes 'meta_ads'
+  survived  server/src/providers/campaigns/index.ts:204  compare: !== becomes ===

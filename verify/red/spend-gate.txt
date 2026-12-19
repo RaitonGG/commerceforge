@@ -1,0 +1,175 @@
+# made by 100x verify mutate
+# command: npx vitest run server/test/campaign.test.ts
+# defect: server/src/core/campaign.ts:107 word: 'sha256' becomes 'tiktok'
+# exit: 1
+# digest: 3b6d90157e43904a
+FAIL  spend-gate. a planted defect made the check fail at server/src/core/campaign.ts:107: word: 'sha256' becomes 'tiktok' (exit 1)
+RUN  v5.1.2 <project>
+
+ ❯ server/test/campaign.test.ts (16 tests | 10 failed) 9ms
+   ❯ spend authorization gate (9)
+     × a budget raised after authorization is refused at publish time 3ms
+     × authorization must confirm the exact computed maximum 0ms
+     × double publish with the same key creates one publication 0ms
+     × a failed publish can be retried once with a new key, never two live 0ms
+     × sample campaigns can never be authorized or published 1ms
+     × live budget: lowering applies, raising needs the exact new maximum 0ms
+     × pause and resume keep the gate 0ms
+     × random walks never reach a state that breaks the invariants 1ms
+   ❯ edit (1)
+     × an undefined key in a patch never erases a field 0ms
+   ❯ validation keeps every authorization bounded (5)
+     × an invalid config cannot be marked ready, so it can never be authorized 0ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  server/test/campaign.test.ts > spend authorization gate > a budget raised after authorization is refused at publish time
+Error: Digest method not supported
+ ❯ hashConfig server/src/core/campaign.ts:107:10
+    105|
+    106| export function hashConfig(config: CampaignConfig): string {
+    107|   return createHash('tiktok').update(canonical(config)).digest('hex').…
+       |          ^
+    108| }
+    109|
+ ❯ createCampaign server/src/core/campaign.ts:160:49
+ ❯ authorized server/test/campaign.test.ts:14:23
+ ❯ server/test/campaign.test.ts:25:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  server/test/campaign.test.ts > spend authorization gate > authorization must confirm the exact computed maximum
+Error: Digest method not supported
+ ❯ hashConfig server/src/core/campaign.ts:107:10
+    105|
+    106| export function hashConfig(config: CampaignConfig): string {
+    107|   return createHash('tiktok').update(canonical(config)).digest('hex').…
+       |          ^
+    108| }
+    109|
+ ❯ createCampaign server/src/core/campaign.ts:160:49
+ ❯ server/test/campaign.test.ts:37:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  server/test/campaign.test.ts > spend authorization gate > double publish with the same key creates one publication
+Error: Digest method not supported
+ ❯ hashConfig server/src/core/campaign.ts:107:10
+    105|
+    106| export function hashConfig(config: CampaignConfig): string {
+    107|   return createHash('tiktok').update(canonical(config)).digest('hex').…
+       |          ^
+    108| }
+    109|
+ ❯ createCampaign server/src/core/campaign.ts:160:49
+ ❯ authorized server/test/campaign.test.ts:14:23
+ ❯ server/test/campaign.test.ts:43:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  server/test/campaign.test.ts > spend authorization gate > a failed publish can be retried once with a new key, never two live
+Error: Digest method not supported
+ ❯ hashConfig server/src/core/campaign.ts:107:10
+    105|
+    106| export function hashConfig(config: CampaignConfig): string {
+    107|   return createHash('tiktok').update(canonical(config)).digest('hex').…
+       |          ^
+    108| }
+    109|
+ ❯ createCampaign server/src/core/campaign.ts:160:49
+ ❯ authorized server/test/campaign.test.ts:14:23
+ ❯ server/test/campaign.test.ts:56:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  server/test/campaign.test.ts > spend authorization gate > sample campaigns can never be authorized or published
+Error: Digest method not supported
+ ❯ hashConfig server/src/core/campaign.ts:107:10
+    105|
+    106| export function hashConfig(config: CampaignConfig): string {
+    107|   return createHash('tiktok').update(canonical(config)).digest('hex').…
+       |          ^
+    108| }
+    109|
+ ❯ createCampaign server/src/core/campaign.ts:160:49
+ ❯ server/test/campaign.test.ts:63:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  server/test/campaign.test.ts > spend authorization gate > live budget: lowering applies, raising needs the exact new maximum
+Error: Digest method not supported
+ ❯ hashConfig server/src/core/campaign.ts:107:10
+    105|
+    106| export function hashConfig(config: CampaignConfig): string {
+    107|   return createHash('tiktok').update(canonical(config)).digest('hex').…
+       |          ^
+    108| }
+    109|
+ ❯ createCampaign server/src/core/campaign.ts:160:49
+ ❯ authorized server/test/campaign.test.ts:14:23
+ ❯ server/test/campaign.test.ts:70:48
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  server/test/campaign.test.ts > spend authorization gate > pause and resume keep the gate
+Error: Digest method not supported
+ ❯ hashConfig server/src/core/campaign.ts:107:10
+    105|
+    106| export function hashConfig(config: CampaignConfig): string {
+    107|   return createHash('tiktok').update(canonical(config)).digest('hex').…
+       |          ^
+    108| }
+    109|
+ ❯ createCampaign server/src/core/campaign.ts:160:49
+ ❯ authorized server/test/campaign.test.ts:14:23
+ ❯ server/test/campaign.test.ts:81:48
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  server/test/campaign.test.ts > spend authorization gate > random walks never reach a state that breaks the invariants
+Error: Digest method not supported
+ ❯ hashConfig server/src/core/campaign.ts:107:10
+    105|
+    106| export function hashConfig(config: CampaignConfig): string {
+    107|   return createHash('tiktok').update(canonical(config)).digest('hex').…
+       |          ^
+    108| }
+    109|
+ ❯ createCampaign server/src/core/campaign.ts:160:49
+ ❯ server/test/campaign.test.ts:91:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  server/test/campaign.test.ts > edit > an undefined key in a patch never erases a field
+Error: Digest method not supported
+ ❯ hashConfig server/src/core/campaign.ts:107:10
+    105|
+    106| export function hashConfig(config: CampaignConfig): string {
+    107|   return createHash('tiktok').update(canonical(config)).digest('hex').…
+       |          ^
+    108| }
+    109|
+ ❯ createCampaign server/src/core/campaign.ts:160:49
+ ❯ server/test/campaign.test.ts:114:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  server/test/campaign.test.ts > validation keeps every authorization bounded > an invalid config cannot be marked ready, so it can never be authorized
+Error: Digest method not supported
+ ❯ hashConfig server/src/core/campaign.ts:107:10
+    105|
+    106| export function hashConfig(config: CampaignConfig): string {
+    107|   return createHash('tiktok').update(canonical(config)).digest('hex').…
+       |          ^
+    108| }
+    109|
+ ❯ createCampaign server/src/core/campaign.ts:160:49
+ ❯ server/test/campaign.test.ts:156:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  10 failed | 6 passed (16)
+   Start at  01:37:00
+   Duration  150ms (transform 52%, import 24%, tests 20%, worker 4%)

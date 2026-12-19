@@ -1,0 +1,42 @@
+# made by 100x verify mutate
+# command: npx vitest run server/test/flow.test.ts -t 'five stages'
+# defect: server/src/http/auth.ts:69 compare: < becomes <=
+# exit: 1
+# digest: 43a13cb8e41491d4
+FAIL  tenancy-and-csrf. a planted defect made the check fail at server/src/http/auth.ts:69: compare: < becomes <= (exit 1)
+RUN  v5.1.2 <project>
+
+(node:75061) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ server/test/flow.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  server/test/flow.test.ts [ server/test/flow.test.ts ]
+Error: Transform failed with 1 error:
+
+[PARSE_ERROR] Expected `,` or `}` but found `;`
+    ╭─[ server/src/http/auth.ts:69:41 ]
+    │
+ 69 │     const org = ctx.db.get<={ id: string; name: string; plan_id: string | null; settings: string }>('SELECT id, name, plan_id, settings FROM orgs WHERE id = ?', req.auth.orgId)!;
+    │                             ┬           ┬  
+    │                             ╰────────────── Opened here
+    │                                         │  
+    │                                         ╰── `,` or `}` expected
+────╯
+
+  Plugin: vite:oxc
+  File: <project>/server/src/http/auth.ts
+ ❯ transformWithOxc ../../../../../../../..<project>/node_modules/vite/dist/node/chunks/node.js:7096:19
+ ❯ TransformPluginContext.transform ../../../../../../../..<project>/node_modules/vite/dist/node/chunks/node.js:7171:26
+ ❯ TransformPluginContext.<anonymous> ../../../../../../../..<project>/node_modules/vite/dist/node/chunks/node.js:35003:27
+ ❯ EnvironmentPluginContainer.transform ../../../../../../../..<project>/node_modules/vite/dist/node/chunks/node.js:8625:51
+ ❯ loadAndTransform ../../../../../../../..<project>/node_modules/vite/dist/node/chunks/node.js:19367:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  01:36:07
+   Duration  161ms (worker 96%, environment 4%)

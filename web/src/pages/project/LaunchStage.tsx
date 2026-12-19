@@ -26,7 +26,7 @@ export default function LaunchStage({ project: p }: { project: any }) {
     <div>
       <StageIntro title="Launch" text="Campaign drafts prefilled from your approved creatives, store and economics. Nothing is published, and no money is spent, until you authorize the exact maximum spend." stale={stage.stale}
         actions={d.creatives.length > 0 && <><Button variant="outlined" icon={<Plus size={18} />} loading={create.isPending && create.variables === 'tiktok'} onClick={() => create.mutate('tiktok')}>TikTok campaign</Button><Button variant="filled" icon={<Plus size={18} />} loading={create.isPending && create.variables === 'meta'} onClick={() => create.mutate('meta')}>Meta campaign</Button></>} />
-      {!d.liveAllowed && !d.isSample && <div style={{ marginBottom: 16 }}><Notice tone="info" title="Live publishing is off on this server.">It is disabled in development and test environments. An operator can turn it on for production.</Notice></div>}
+      {!d.liveAllowed && !d.isSample && <div style={{ marginBottom: 16 }}><Notice tone="info" title="Live publishing is off on this server.">It is off in development and tests. To publish for real, run the server with <span className="mono">NODE_ENV=production</span> (the Docker image does) or set <span className="mono">ALLOW_LIVE_PUBLISH=true</span>.</Notice></div>}
       {d.creatives.length === 0 ? (
         <div className="card"><Empty icon={<Megaphone size={28} />} title="Approve a creative first" action={<Button variant="filled" onClick={() => nav(`/projects/${p.id}/create`)}>Go to Create</Button>}>Campaigns use approved creatives only.</Empty></div>
       ) : d.campaigns.length === 0 ? (
@@ -58,6 +58,7 @@ function CampaignView({ c, d, onChanged, onReview }: { c: any; d: any; onChanged
   const [key, setKey] = useState(() => newKey());
   const publish = useMutation({ mutationFn: () => post(`/api/campaigns/${c.id}/publish`, { key }), onSuccess: () => { onChanged(); toast({ text: 'Publishing started' }); }, onError: (e) => { onChanged(); onError(e); } });
   useEffect(() => { if (c.status === 'failed') setKey(newKey()); }, [c.status]);
+  const checked = useMutation({ mutationFn: () => post(`/api/campaigns/${c.id}/publications/${c.needsCheck}/checked`, { confirm: true }), onSuccess: onChanged, onError });
   const pause = useMutation({ mutationFn: () => post(`/api/campaigns/${c.id}/pause`), onSuccess: onChanged, onError });
   const resume = useMutation({ mutationFn: () => post(`/api/campaigns/${c.id}/resume`), onSuccess: onChanged, onError });
   const sync = useMutation({ mutationFn: () => post(`/api/campaigns/${c.id}/metrics/sync`), onSuccess: onChanged, onError });
@@ -149,13 +150,20 @@ function CampaignView({ c, d, onChanged, onReview }: { c: any; d: any; onChanged
             )}
             {dirty && c.authorization && <Notice tone="warning">Saving these edits removes the authorization. You will review and authorize again.</Notice>}
             {c.status === 'publishing' && <JobProgress job={c.job ?? { status: 'running', progress: 'Publishing', error: null }} />}
-            {c.status === 'failed' && c.publications.at(-1)?.error && <Notice tone="error" title="Publishing failed.">{c.publications.at(-1).error} Objects created before the error stay paused in the ad account.</Notice>}
+            {c.needsCheck ? (
+              <Notice tone="error" title="Check your ad account before anything else.">
+                {c.publications.find((pb: any) => pb.key === c.needsCheck)?.error} {Object.keys(c.publications.find((pb: any) => pb.key === c.needsCheck)?.externalIds ?? {}).length > 0 && <>Objects created: <span className="mono">{Object.entries(c.publications.find((pb: any) => pb.key === c.needsCheck).externalIds).filter(([k]) => k !== 'note').map(([k, v]) => `${k} ${v}`).join(', ')}</span>. </>}
+                Publishing again stays locked until you confirm the campaign is paused or deleted there.
+                <div style={{ marginTop: 8 }}><Button variant="outlined" loading={checked.isPending} onClick={() => checked.mutate()}>I checked: nothing from this attempt is running</Button></div>
+              </Notice>
+            ) : c.status === 'failed' && c.publications.at(-1)?.error && <Notice tone="error" title="Publishing failed.">{c.publications.at(-1).error}{Object.keys(c.publications.at(-1).externalIds ?? {}).length > 0 && <> Created and left paused: <span className="mono">{Object.entries(c.publications.at(-1).externalIds).filter(([k]) => k !== 'note').map(([k, v]) => `${k} ${v}`).join(', ')}</span>.</>}</Notice>}
 
             {!live && !c.authorization && <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} loading={validate.isPending} onClick={() => validate.mutate()}>Review and authorize</Button>}
             {(c.status === 'authorized' || c.status === 'failed') && c.authorization && (
               <>
                 <Button variant="filled" size="lg" icon={<Rocket size={18} />} disabled={!c.canPublish} loading={publish.isPending} onClick={() => publish.mutate()}>{c.status === 'failed' ? 'Retry publishing' : 'Publish campaign'}</Button>
-                {!c.canPublish && <span className="small muted">{d.isSample ? 'Sample projects never publish.' : !c.connected ? `Connect ${c.config.platform === 'meta' ? 'Meta Ads' : 'TikTok Ads'} under Integrations.` : !c.liveAllowed ? 'Live publishing is off on this server.' : ''}</span>}
+                {c.authorizationExpiresAt && c.canPublish && <span className="small muted">Authorization valid until {new Date(c.authorizationExpiresAt).toLocaleString()}.</span>}
+                {!c.canPublish && <span className="small muted">{d.isSample ? 'Sample projects never publish.' : c.needsCheck ? 'Waiting for your check of the ad account.' : !c.connected ? `Connect ${c.config.platform === 'meta' ? 'Meta Ads' : 'TikTok Ads'} under Integrations.` : !c.liveAllowed ? 'Live publishing is off on this server (set ALLOW_LIVE_PUBLISH=true or run with NODE_ENV=production).' : ''}</span>}
                 <Button variant="text" onClick={() => revoke.mutate()}>Withdraw authorization</Button>
               </>
             )}
@@ -175,12 +183,18 @@ function AuthorizeDialog({ c, onClose, onDone }: { c: any; onClose: () => void; 
   const [ack, setAck] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const cur = c.config.currency;
+  const toast = useToast();
   const m = useMutation({ mutationFn: () => post(`/api/campaigns/${c.id}/authorize`, { maxSpendCents: c.maxSpendCents, acknowledge: true }), onSuccess: () => { onDone(); onClose(); }, onError: (e: any) => setErr(e instanceof ApiError ? e.message : String(e)) });
+  const tiktok = c.config.platform === 'tiktok';
+  const rehearse = () => { onClose(); toast({ text: `Rehearsal only: in a real project this records your authorization for ${money(c.maxSpendCents, cur)} and unlocks Publish. Nothing was saved or sent.` }); };
   return (
     <Dialog title="Authorize advertising spend" onClose={onClose} wide
-      actions={<><Button variant="text" onClick={onClose}>Not now</Button><Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack || c.isSample} loading={m.isPending} onClick={() => m.mutate()}>Authorize {money(c.maxSpendCents, cur)} max spend</Button></>}>
+      actions={<><Button variant="text" onClick={onClose}>Not now</Button>{c.isSample
+        ? <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} onClick={rehearse}>Rehearse: authorize {money(c.maxSpendCents, cur)}</Button>
+        : <Button variant="filled" size="lg" icon={<ShieldCheck size={18} />} disabled={!ack} loading={m.isPending} onClick={() => m.mutate()}>Authorize {money(c.maxSpendCents, cur)} max spend</Button>}</>}>
       <div className="stack lg">
-        {c.isSample && <Notice tone="warning" title="Sample project.">This is what the authorization looks like. Sample campaigns can’t be authorized.</Notice>}
+        {c.isSample && <Notice tone="warning" title="Sample project.">This is exactly what you will confirm for a real campaign. Here the button only rehearses it: nothing is saved, published or spent.</Notice>}
+        {tiktok && <Notice tone="info" title="TikTok: no ad is created.">CommerceForge creates the campaign with a total budget of {money(c.maxSpendCents, cur)} and a disabled ad group. You add the video ad and enable the ad group in TikTok Ads Manager; nothing delivers until you do.</Notice>}
         <div className="authorize stack">
           <span className="small muted">You are authorizing up to</span>
           <span className="amount">{money(c.maxSpendCents, cur)}</span>
@@ -192,14 +206,16 @@ function AuthorizeDialog({ c, onClose, onDone }: { c: any; onClose: () => void; 
           <dt>Countries</dt><dd>{c.config.countries.join(', ')}</dd>
           <dt>Ages</dt><dd>{c.config.ageMin}–{c.config.ageMax}</dd>
           <dt>Destination</dt><dd>{c.config.destinationUrl}</dd>
-          <dt>Creatives</dt><dd>{c.config.creativeIds.length}</dd>
+          <dt>Creatives</dt><dd>{tiktok ? 'Added by you in TikTok Ads Manager' : c.config.creativeIds.length}</dd>
+          <dt>Currency</dt><dd>{cur} — your ad account must bill in {cur}, or publishing stops before creating anything</dd>
         </dl>
         <ul className="checklist small">
-          <li><CheckCircle2 size={16} className="qa-ok" />The campaign is created paused with a spend cap equal to this amount, then activated.</li>
+          <li><CheckCircle2 size={16} className="qa-ok" />{tiktok ? 'The campaign is created disabled with a total budget equal to this amount, then enabled. Its ad group stays disabled until you add an ad.' : 'Everything is created paused with a total budget equal to this amount; the campaign is switched on last. If any step fails, nothing is switched on.'}</li>
+          <li><CheckCircle2 size={16} className="qa-ok" />This authorization is valid for 24 hours and only for this exact configuration.</li>
           <li><CheckCircle2 size={16} className="qa-ok" />Any change to the campaign removes this authorization. Raising the budget later needs a new one.</li>
           <li><CheckCircle2 size={16} className="qa-ok" />The ad platform bills your ad account directly. CommerceForge never charges ad spend.</li>
         </ul>
-        <label className="check"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /><span>I authorize CommerceForge to publish this campaign and spend up to <b>{money(c.maxSpendCents, cur)}</b> from my ad account.</span></label>
+        <label className="check"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /><span>I authorize CommerceForge to {tiktok ? 'set up this campaign' : 'publish this campaign'} and spend up to <b>{money(c.maxSpendCents, cur)}</b> from my ad account.</span></label>
         {err && <Notice tone="error">{err}</Notice>}
       </div>
     </Dialog>
