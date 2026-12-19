@@ -70,7 +70,7 @@ function openAiLike(id: string, name: string, defaultBase: string, docsUrl: stri
     defaultModel,
     async complete(ctx, model, req: AiRequest) {
       const key = opts.keyOptional ? ctx.credentials?.apiKey : need(ctx, name, 'apiKey');
-      const url = (ctx.credentials?.baseUrl || defaultBase).replace(/\/$/, '') + '/chat/completions';
+      const url = cleanBase(ctx.credentials?.baseUrl || defaultBase) + '/chat/completions';
       const data = await postJson(ctx, name, url, key ? { authorization: `Bearer ${key}` } : {}, {
         model,
         messages: [{ role: 'system', content: req.system }, { role: 'user', content: req.prompt }],
@@ -84,7 +84,7 @@ function openAiLike(id: string, name: string, defaultBase: string, docsUrl: stri
     },
     async test(ctx) {
       const key = opts.keyOptional ? ctx.credentials?.apiKey : need(ctx, name, 'apiKey');
-      const url = (ctx.credentials?.baseUrl || defaultBase).replace(/\/$/, '') + '/models';
+      const url = cleanBase(ctx.credentials?.baseUrl || defaultBase) + '/models';
       const r = await ctx.fetch(url, { headers: key ? { authorization: `Bearer ${key}` } : {} });
       if (r.status !== 200) throw classifyHttp(name, r.status, r.text);
       return { ok: true, message: `${name} reachable.` };
@@ -94,6 +94,11 @@ function openAiLike(id: string, name: string, defaultBase: string, docsUrl: stri
 
 export const openai = openAiLike('openai', 'OpenAI', 'https://api.openai.com/v1', 'https://platform.openai.com/docs/api-reference/chat', 'gpt-5-mini', { summary: 'OpenAI models via Chat Completions with JSON schema output.', costs: 'Billed by OpenAI per token on your API account.' });
 export const openaiCompatible = openAiLike('openai_compatible', 'OpenAI-compatible endpoint', 'https://example-endpoint/v1', 'https://platform.openai.com/docs/api-reference/chat', 'your-model', { keyOptional: true, summary: 'Any service exposing an OpenAI-compatible /chat/completions API (OpenRouter, Together, vLLM…).', costs: 'Set by the endpoint you use.' });
+/** Base URL without query, fragment or trailing slash, so a path cannot be smuggled past the endpoint suffix. */
+function cleanBase(raw: string) {
+  try { const u = new URL(raw); u.hash = ''; u.search = ''; return u.toString().replace(/\/$/, ''); } catch { return raw.replace(/[?#].*$/, '').replace(/\/$/, ''); }
+}
+
 export const ollama = openAiLike('ollama', 'Ollama (local)', 'http://localhost:11434/v1', 'https://github.com/ollama/ollama/blob/main/docs/openai.md', 'llama3.1', { keyOptional: true, summary: 'Local models through Ollama’s OpenAI-compatible API.', costs: 'Free to call; runs on your hardware.' });
 
 export const gemini: AiProvider = {

@@ -20,6 +20,7 @@ export const COOKIE = 'cf_session';
 const hits = new Map<string, { n: number; reset: number }>();
 export function rateLimit(key: string, max: number, windowMs: number) {
   const t = Date.now();
+  if (hits.size > 10_000) for (const [k, v] of hits) if (v.reset < t) hits.delete(k); // drop expired buckets
   const h = hits.get(key);
   if (!h || h.reset < t) { hits.set(key, { n: 1, reset: t + windowMs }); return; }
   h.n++;

@@ -81,7 +81,9 @@ export function campaignBasis(ctx: AppCtx, p: ProjectRow): string {
   const approved = ctx.db.all<{ id: string; approved_version: number }>(`SELECT id, approved_version FROM creatives WHERE project_id = ? AND status = 'approved' ORDER BY id`, p.id);
   const econ = economicsInputs(ctx, p.id);
   const store = ctx.db.get<{ published: string | null }>('SELECT published FROM stores WHERE project_id = ?', p.id);
-  return h({ creatives: approved, price: econ?.inputs.priceCents ?? null, store: json<{ url?: string }>(store?.published, {}).url ?? null });
+  const sel = selection(ctx, p.id);
+  // Approved creative versions, supplier, price and store: if any of these changes, an authorized campaign must be reviewed again.
+  return h({ creatives: approved, supplier: sel?.selection_hash ?? null, price: econ?.inputs.priceCents ?? null, store: json<{ url?: string }>(store?.published, {}).url ?? null });
 }
 
 export function snapshot(ctx: AppCtx, p: ProjectRow): PipelineSnapshot {
@@ -107,7 +109,7 @@ export function snapshot(ctx: AppCtx, p: ProjectRow): PipelineSnapshot {
   }
   return {
     hasProduct: !!prod, productName: prod?.name ?? null, referenceAds: refs.length, productHash: p.product_hash,
-    source: { offers: ctx.db.get<{ n: number }>('SELECT COUNT(*) n FROM supplier_offers WHERE project_id = ?', p.id)!.n, primary: !!sel?.primary_offer_id, selectionHash: sel?.selection_hash ?? null, economicsComplete: econDone, economicsBasedOn: econ?.basedOn ?? null, priceCents: econ?.inputs.priceCents ?? null, currency: econ?.inputs.currency ?? null, breakEvenRoas: econR?.breakEvenRoas ?? null },
+    source: { offers: ctx.db.get<{ n: number }>('SELECT COUNT(*) n FROM supplier_offers WHERE project_id = ?', p.id)!.n, primary: !!sel?.primary_offer_id, selectionHash: sel?.selection_hash ?? null, economicsComplete: econDone, economicsBasedOn: econ?.basedOn ?? null, priceCents: econ?.inputs.priceCents ?? null, currency: econ?.inputs.currency ?? null, breakEvenRoas: econR?.breakEvenRoas ?? null, assumed: !!econ && ['priceCents', 'paymentFeeBps', 'refundAllowanceBps', 'dutiesBps', 'packagingCents', 'platformFeeBps'].some(k => !econ.inputs.confirmed?.[k as keyof typeof econ.inputs.confirmed]) },
     build: { versions: store?.current_version ?? 0, approved: !!store?.approved_version, basedOn: store?.based_on ?? null, expectedBasis: storeBasis(ctx, p), published: !!store?.published },
     create: { concepts: creatives.length, approved: creatives.filter(c => c.status === 'approved').length, staleConcepts: creatives.filter(c => c.status !== 'rejected' && cb && c.based_on && c.based_on !== cb).length },
     launch: {

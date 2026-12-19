@@ -41,6 +41,8 @@ export interface Config {
   stripe: { secretKey?: string; webhookSecret?: string; };
   shopify: { clientId?: string; clientSecret?: string; scopes: string };
   devAllowLive: boolean;
+  /** host:port pairs on a private network that local AI providers may call. Nothing else private is reachable. */
+  aiPrivateHosts: string[];
 }
 
 export const SELF_HOSTED_PLAN: Plan = {
@@ -103,7 +105,8 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     dbPath: process.env.COMMERCEFORGE_DB ?? resolve(dataDir, 'commerceforge.sqlite3'),
     publicUrl: (process.env.PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, ''),
     secretKey: overrides.secretKey ?? loadSecret(dataDir),
-    allowSignup: process.env.ALLOW_SIGNUP !== 'false',
+    // Self-hosted: only the first account signs up; the owner adds members. Hosted: open unless turned off.
+    allowSignup: mode === 'hosted' ? process.env.ALLOW_SIGNUP !== 'false' : process.env.ALLOW_SIGNUP === 'true',
     sampleMode: process.env.SAMPLE_MODE !== 'false',
     plans: loadPlans(root),
     stripe: { secretKey: process.env.STRIPE_SECRET_KEY, webhookSecret: process.env.STRIPE_WEBHOOK_SECRET },
@@ -114,6 +117,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     },
     // Live external publication from a dev machine must be switched on deliberately.
     devAllowLive: process.env.ALLOW_LIVE_PUBLISH === 'true',
+    aiPrivateHosts: (process.env.AI_PRIVATE_HOSTS ?? 'localhost:11434,127.0.0.1:11434,ollama:11434,host.docker.internal:11434').split(',').map(x => x.trim().toLowerCase()).filter(Boolean),
   };
   return { ...cfg, ...overrides };
 }

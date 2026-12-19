@@ -95,6 +95,7 @@ export default function BuildStage({ project: p }: { project: any }) {
               <span className="muted small">{c.brand.positioning}</span>
               <div className="row" style={{ gap: 6 }}>{Object.entries(c.brand.palette).map(([k, v]) => <span key={k} title={`${k}: ${v}`} style={{ width: 28, height: 28, borderRadius: 8, background: v as string, border: '1px solid var(--outline-variant)' }} />)}</div>
               <span className="small muted">Alternatives: {c.brand.nameOptions.slice(0, 4).join(' · ')}</span>
+              <span className="small muted">Generated names are not checked against trademarks or domain registrations. Search both before you use one.</span>
             </div>
           </section>
           <section className="card">

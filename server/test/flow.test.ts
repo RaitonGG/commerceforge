@@ -109,6 +109,10 @@ describe('the five stages on the sample project', () => {
     const build = await owner.get(`/api/projects/${projectId}/build`);
     expect(build.data.approvedVersion).not.toBeNull();
     expect(build.data.stale || p.data.pipeline.stages.some((s: any) => s.status === 'stale')).toBe(true);
+    // the campaign drafted before the change is flagged too
+    const launch = (await owner.get(`/api/projects/${projectId}/launch`)).data;
+    expect(launch.campaigns.length).toBeGreaterThan(0);
+    for (const c of launch.campaigns) expect(c.stale).toBe(true);
   });
 
   it('another workspace cannot see this project (404, not 403)', async () => {
@@ -158,6 +162,28 @@ describe('real project: authorization gate over HTTP', () => {
     await owner.put('/api/integrations/meta_ads', { accessToken: 'test-token-not-real', adAccountId: 'act_1', pageId: '1' });
     expect((await owner.post(`/api/campaigns/${campaignId}/publish`, { key: 'k-noauth-0001' })).statusCode).toBe(409);
     expect(calls.length).toBe(0);
+  });
+
+  it('re-approving a creative or changing the supplier after authorization blocks publishing until reviewed again', async () => {
+    const { p, campaignId } = await setup();
+    const v = (await owner.post(`/api/campaigns/${campaignId}/validate`)).data;
+    expect((await owner.post(`/api/campaigns/${campaignId}/authorize`, { maxSpendCents: v.maxSpendCents, acknowledge: true })).statusCode).toBe(200);
+    const before = calls.length;
+    // the creative's approved content changes (a new version approved)
+    t.ctx.db.run(`INSERT INTO creative_versions (creative_id, version, content, note, generator, created_at) SELECT creative_id, 2, content, 'edited', generator, created_at FROM creative_versions WHERE version = 1 AND creative_id IN (SELECT id FROM creatives WHERE project_id = ?)`, p.id);
+    t.ctx.db.run(`UPDATE creatives SET approved_version = 2, current_version = 2 WHERE project_id = ?`, p.id);
+    const launch = (await owner.get(`/api/projects/${p.id}/launch`)).data;
+    expect(launch.campaigns[0].stale).toBe(true);
+    expect(launch.campaigns[0].canPublish).toBe(false);
+    const r = await owner.post(`/api/campaigns/${campaignId}/publish`, { key: 'k-stale-00001' });
+    expect(r.statusCode).toBe(409);
+    expect(r.body).toMatch(/stale/);
+    expect(calls.length).toBe(before);
+    // reviewing again accepts the new state; the old authorization is gone and a new one is needed
+    t.ctx.db.run(`UPDATE creatives SET approved_version = 1, current_version = 1 WHERE project_id = ?`, p.id);
+    t.ctx.db.run(`INSERT INTO supplier_selection (project_id, primary_offer_id, selection_hash, updated_at) VALUES (?, NULL, 'changed-supplier', '2026-12-19T00:00:00Z') ON CONFLICT(project_id) DO UPDATE SET selection_hash = 'changed-supplier'`, p.id);
+    expect((await owner.get(`/api/projects/${p.id}/launch`)).data.campaigns[0].stale).toBe(true);
+    expect((await owner.post(`/api/campaigns/${campaignId}/authorize`, { maxSpendCents: v.maxSpendCents, acknowledge: true })).statusCode).toBe(409);
   });
 
   it('budget raised after authorization is refused; same key publishes once', async () => {
@@ -215,6 +241,8 @@ describe('an uncertain publish blocks every retry until the owner checks the ad 
   it('keeps the created IDs, refuses a new key, refuses a job re-run, and frees publishing only after the owner confirms', async () => {
     const p = (await owner.post('/api/projects', { name: 'Uncertain', market: 'DE', currency: 'EUR' })).data;
     await owner.put('/api/integrations/meta_ads', { accessToken: 'test-token-not-real', adAccountId: 'act_1', pageId: '1' });
+    t.ctx.db.run(`INSERT INTO creatives (id, project_id, title, angle, status, current_version, approved_version, created_at, updated_at) VALUES ('x', ?, 'x', 'x', 'approved', 1, 1, ?, ?)`, p.id, now(), now());
+    t.ctx.db.run(`INSERT INTO creative_versions (creative_id, version, content, note, generator, created_at) VALUES ('x', 1, '{}', 'seed', 'test', ?)`, now());
     const d = (await owner.post(`/api/projects/${p.id}/campaigns`, { platform: 'meta' })).data;
     // This project has no generated content, so build a valid authorized state with the pure functions.
     const st = JSON.parse(t.ctx.db.get<{ state: string }>('SELECT state FROM campaigns WHERE id = ?', d.id)!.state);
@@ -223,8 +251,6 @@ describe('an uncertain publish blocks every retry until the owner checks the ad 
     expect(core.validateConfig(ready.config, { today: new Date().toISOString().slice(0, 10) })).toEqual([]);
     const auth = core.authorize(ready, { maxSpendCents: core.maxSpendCents(ready.config)!, approvedBy: 'u', approvedAt: new Date().toISOString() });
     t.ctx.db.run('UPDATE campaigns SET state = ? WHERE id = ?', JSON.stringify(auth), d.id);
-    t.ctx.db.run(`INSERT INTO creatives (id, project_id, title, angle, status, current_version, approved_version, created_at, updated_at) VALUES ('x', ?, 'x', 'x', 'approved', 1, 1, ?, ?)`, p.id, now(), now());
-    t.ctx.db.run(`INSERT INTO creative_versions (creative_id, version, content, note, generator, created_at) VALUES ('x', 1, '{}', 'seed', 'test', ?)`, now());
 
     const r = await owner.post(`/api/campaigns/${d.id}/publish`, { key: 'k-uncertain-01' });
     expect(r.statusCode, r.body).toBe(200);

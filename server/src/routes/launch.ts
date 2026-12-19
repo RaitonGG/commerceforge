@@ -120,7 +120,7 @@ function view(ctx: AppCtx, p: ProjectRow, row: CampaignRow) {
     connected, liveAllowed: liveAllowed(ctx), job,
     needsCheck: pubs.find(x => x.status === 'needs_check')?.idempotency_key ?? null,
     authorizationExpiresAt: s.authorization ? new Date(Date.parse(s.authorization.approvedAt) + AUTHORIZATION_TTL_MS).toISOString() : null,
-    canPublish: !s.isSample && connected && liveAllowed(ctx) && !pubs.some(x => x.status === 'needs_check') && (s.status === 'authorized' || (s.status === 'failed' && !!s.authorization)),
+    canPublish: !s.isSample && row.based_on === basis && connected && liveAllowed(ctx) && !pubs.some(x => x.status === 'needs_check') && (s.status === 'authorized' || (s.status === 'failed' && !!s.authorization)),
     createdAt: row.created_at, updatedAt: row.updated_at,
   };
 }
@@ -154,6 +154,7 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
       imageUrl: c.image?.startsWith('/api/assets/') ? publicMediaUrl(ctx, c.image.split('/')[3]) : c.image?.startsWith('https://') ? c.image : null,
     }));
     if (creatives.length !== state.config.creativeIds.length) { fail('A selected creative is no longer approved.'); throw new PermanentJobError('Creative not approved.'); }
+    if (row.based_on !== campaignBasis(ctx, p)) { fail('The creatives, supplier, price or store changed after authorization. Nothing was sent.'); throw new PermanentJobError('Stale.'); }
     job.progress(`Creating paused ${state.config.platform === 'meta' ? 'Meta' : 'TikTok'} campaign, then activating it`);
     try {
       const res = await adapter.publish(providerCtx(ctx, p.org_id, CONNECTION[state.config.platform]), state.config, { maxSpendCents: state.authorization!.maxSpendCents, creatives, idempotencyKey: key });
@@ -242,7 +243,7 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
     const p = getProject(ctx, row.org_id, row.project_id);
     let next: CampaignState;
     try { next = markReady(state, today()); } catch (e) { campaignError(e); }
-    save(ctx, row.id, next);
+    save(ctx, row.id, next, campaignBasis(ctx, p)); // reviewing the draft accepts the current upstream state
     return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);
   });
 
@@ -256,6 +257,7 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
     const p = getProject(ctx, row.org_id, row.project_id);
     const { maxSpendCents: confirmed, acknowledge } = z.object({ maxSpendCents: z.number().int().positive(), acknowledge: z.literal(true) }).parse(req.body);
     void acknowledge;
+    if (row.based_on !== campaignBasis(ctx, p)) throw new HttpError(409, 'The creatives, supplier, price or store changed since this campaign was reviewed. Review it again before authorizing.', 'stale');
     let next: CampaignState;
     try { next = authorize(state, { maxSpendCents: confirmed, approvedBy: req.auth!.userId, approvedAt: now() }); } catch (e) { campaignError(e); }
     save(ctx, row.id, next);
@@ -283,6 +285,7 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
     const existing = ctx.db.get<{ campaign_id: string }>('SELECT campaign_id FROM campaign_publications WHERE idempotency_key = ?', key);
     if (existing && existing.campaign_id !== row.id) throw new HttpError(409, 'This request key belongs to another campaign.');
     reconcileInterrupted(p.id);
+    if (!existing && row.based_on !== campaignBasis(ctx, p)) throw new HttpError(409, 'The creatives, supplier, price or store changed after you authorized this campaign. Review and authorize it again.', 'stale');
     if (!existing) {
       const open = ctx.db.get<{ n: number }>(`SELECT COUNT(*) n FROM campaign_publications WHERE campaign_id = ? AND status = 'needs_check'`, row.id)!.n;
       if (open) throw new HttpError(409, 'A previous attempt may have left this campaign running in your ad account. Check it there, then confirm on this page before publishing again.', 'needs_check');

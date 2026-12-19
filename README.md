@@ -19,7 +19,7 @@ cp .env.example .env   # set PUBLIC_URL; everything else is optional
 docker compose up -d
 ```
 
-Open the URL, create the first account (it becomes the administrator), then set `ALLOW_SIGNUP=false` if you are the only user. Put a TLS reverse proxy (Caddy, nginx, Traefik) in front for public access; the container listens on 127.0.0.1:8787 only.
+Open the URL and create the first account; it becomes the administrator and sign-up closes behind it (add members in Settings). Put a TLS reverse proxy (Caddy, nginx, Traefik) in front for public access; the container listens on 127.0.0.1:8787 only.
 
 All data lives in the `commerceforge-data` volume: the SQLite database, uploads, rendered videos and the generated encryption key. Back up the volume. Losing the key means re-entering every connected account.
 
@@ -46,7 +46,9 @@ Everything is in `.env` (see `.env.example`) and `config/plans.json`.
 | `PUBLIC_URL` | Address people use. Needed for OAuth callbacks and signed media links ad platforms download. |
 | `COMMERCEFORGE_MODE` | `self-hosted` (default: no limits, no billing) or `hosted` (plans and Stripe). |
 | `COMMERCEFORGE_SECRET_KEY` | Encrypts stored credentials (AES-256-GCM). Generated on first start if empty. |
-| `ALLOW_SIGNUP` | Close sign-up after creating your accounts. |
+| `ALLOW_SIGNUP` | Self-hosted default `false`: only the first account signs up. Hosted default `true`. |
+| `TRUST_PROXY` | `true` only behind a reverse proxy that sets X-Forwarded-For. Default `false`. |
+| `AI_PRIVATE_HOSTS` | host:port pairs on a private network that local AI providers may call (default: Ollama on 11434). |
 | `ALLOW_LIVE_PUBLISH` | Lets a non-production server publish campaigns. Off by default; development and tests never publish. |
 | `ALLOW_LIVE_BILLING` | Lets Stripe use live keys. Off by default. |
 | `config/plans.json` | Hosted plans: price, active products, monthly AI credits and video renders. Nothing in the code hardcodes them. |

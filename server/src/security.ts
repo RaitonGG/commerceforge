@@ -75,7 +75,12 @@ function ipv6Private(ip: string): boolean {
   if (x === '::1' || x === '::') return true;
   if (x.startsWith('fc') || x.startsWith('fd') || x.startsWith('fe80') || x.startsWith('ff')) return true;
   const mapped = x.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  return mapped ? ipv4Private(mapped[1]) : false;
+  if (mapped) return ipv4Private(mapped[1]);
+  // The URL parser writes IPv4-mapped addresses in hex form: ::ffff:7f00:1 is 127.0.0.1.
+  const hex = x.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (hex) { const a = parseInt(hex[1], 16), b = parseInt(hex[2], 16); return ipv4Private(`${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`); }
+  if (x.startsWith('64:ff9b::') || x.startsWith('2002:') || x.startsWith('::ffff:')) return true; // NAT64, 6to4 and other mapped forms: refuse
+  return false;
 }
 export function isPrivateAddress(ip: string): boolean {
   const v = isIP(ip);

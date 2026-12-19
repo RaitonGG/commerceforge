@@ -23,8 +23,25 @@ export function credentials(ctx: AppCtx, orgId: string, provider: string): Recor
   catch { return null; }
 }
 
+/**
+ * Local AI providers may reach a private address only when its host:port is on
+ * the operator's allowlist (AI_PRIVATE_HOSTS). Any other URL a user types goes
+ * through the public-only fetch, so a workspace member cannot probe the
+ * server's network or cloud metadata.
+ */
+export function privateHostAllowed(ctx: AppCtx, raw: string): boolean {
+  let u: URL;
+  try { u = new URL(raw); } catch { return false; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+  const port = u.port || (u.protocol === 'https:' ? '443' : '80');
+  return (ctx.cfg.aiPrivateHosts ?? []).includes(`${u.hostname.toLowerCase()}:${port}`);
+}
+
 export function providerCtx(ctx: AppCtx, orgId: string, provider: string): ProviderContext {
-  return { credentials: credentials(ctx, orgId, provider), fetch: PRIVATE_OK.has(provider) ? ctx.fetchPrivate : ctx.fetch, now: ctx.now };
+  const fetch: ProviderContext['fetch'] = PRIVATE_OK.has(provider)
+    ? (url, init) => privateHostAllowed(ctx, url) ? ctx.fetchPrivate(url, init) : ctx.fetch(url, init)
+    : ctx.fetch;
+  return { credentials: credentials(ctx, orgId, provider), fetch, now: ctx.now };
 }
 
 export function saveCredentials(ctx: AppCtx, orgId: string, provider: string, values: Record<string, string>) {

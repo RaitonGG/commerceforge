@@ -14,7 +14,7 @@ export const noNetwork: FetchImpl = async (url) => { throw new Error(`Network di
 export async function makeApp(o: { fetch?: FetchImpl; cfg?: Partial<Config>; dbPath?: string; dataDir?: string } = {}) {
   const dataDir = o.dataDir ?? mkdtempSync(join(tmpdir(), 'cf-test-'));
   process.env.COMMERCEFORGE_DATA_DIR = dataDir;
-  const cfg = loadConfig({ secretKey: randomBytes(32), dbPath: o.dbPath ?? join(dataDir, 'test.sqlite3'), dataDir, ...o.cfg });
+  const cfg = loadConfig({ secretKey: randomBytes(32), dbPath: o.dbPath ?? join(dataDir, 'test.sqlite3'), dataDir, allowSignup: true, ...o.cfg });
   const db = new Db(cfg.dbPath);
   db.migrate();
   const jobs = new JobQueue(db);
