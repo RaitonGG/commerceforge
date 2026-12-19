@@ -17,3 +17,7 @@ Things this build could not finish or prove, and what unblocks each.
 
 ## Time zones
 Start and end dates are checked in UTC and sent to the ad platforms as UTC midnight. The ad account time zone is not read yet, so a user far west of UTC may see "start date is in the past" late in their evening.
+
+## Polish not done
+- Create: concept thumbnails are drawn from different frames; a sticky Approve bar on long concept pages.
+- Browser-recorded videos have no seek index; re-encode with ffmpeg if a platform refuses one.
