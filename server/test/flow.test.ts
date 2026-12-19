@@ -179,6 +179,15 @@ describe('real project: authorization gate over HTTP', () => {
     expect(r.statusCode).toBe(409);
     expect(r.body).toMatch(/stale/);
     expect(calls.length).toBe(before);
+    // an empty or no-op edit neither clears the stale flag nor keeps a path to publish
+    expect((await owner.put(`/api/campaigns/${campaignId}`, {})).data.stale).toBe(true);
+    expect((await owner.post(`/api/campaigns/${campaignId}/publish`, { key: 'k-stale-00002' })).statusCode).toBe(409);
+    // a newer render of the same approved version also counts as a change
+    t.ctx.db.run(`UPDATE creatives SET approved_version = 1, current_version = 1 WHERE project_id = ?`, p.id);
+    const cr = t.ctx.db.get<{ id: string }>(`SELECT id FROM creatives WHERE project_id = ?`, p.id)!;
+    const basisBefore = (await import('../src/services/projects.js')).campaignBasis(t.ctx, t.ctx.db.get<any>('SELECT * FROM projects WHERE id = ?', p.id));
+    t.ctx.db.run(`INSERT INTO assets (id, org_id, project_id, kind, name, mime, bytes, path, origin, license, meta, created_at) SELECT 'ast_rerender', org_id, id, 'creative_video', 'v.webm', 'video/webm', 1, 'x', 'generated_in_app', 'owned', json_object('creativeId', ?, 'version', 1), ? FROM projects WHERE id = ?`, cr.id, now(), p.id);
+    expect((await import('../src/services/projects.js')).campaignBasis(t.ctx, t.ctx.db.get<any>('SELECT * FROM projects WHERE id = ?', p.id))).not.toBe(basisBefore);
     // reviewing again accepts the new state; the old authorization is gone and a new one is needed
     t.ctx.db.run(`UPDATE creatives SET approved_version = 1, current_version = 1 WHERE project_id = ?`, p.id);
     t.ctx.db.run(`INSERT INTO supplier_selection (project_id, primary_offer_id, selection_hash, updated_at) VALUES (?, NULL, 'changed-supplier', '2026-12-19T00:00:00Z') ON CONFLICT(project_id) DO UPDATE SET selection_hash = 'changed-supplier'`, p.id);

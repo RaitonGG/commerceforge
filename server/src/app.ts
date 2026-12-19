@@ -4,6 +4,7 @@ import fstatic from '@fastify/static';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ZodError } from 'zod';
+import { SsrfError } from './security.js';
 import type { AppCtx } from './context.js';
 import { HttpError } from './http/errors.js';
 import { loadAuth, registerAuthRoutes } from './http/auth.js';
@@ -63,7 +64,7 @@ export async function buildApp(ctx: AppCtx, opts: { logger?: boolean } = {}): Pr
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && !NO_CSRF.some(r => r.test(path))) {
       const origin = req.headers.origin;
       if (origin) {
-        const host = req.headers['x-forwarded-host'] ?? req.headers.host;
+        const host = (process.env.TRUST_PROXY === 'true' ? req.headers['x-forwarded-host'] : undefined) ?? req.headers.host;
         let ok = false;
         try { ok = new URL(origin).host === host || origin === ctx.cfg.publicUrl; } catch { ok = false; }
         if (!ok) throw new HttpError(403, 'Cross-site request refused.', 'csrf');
@@ -82,6 +83,7 @@ export async function buildApp(ctx: AppCtx, opts: { logger?: boolean } = {}): Pr
     if (err instanceof HttpError) return reply.status(err.status).send({ error: err.message, code: err.code, details: err.details });
     if (err instanceof CampaignError) return reply.status(409).send({ error: err.message, code: err.code });
     if (err instanceof ProviderError) return reply.status(502).send({ error: err.message, code: err.kind });
+    if (err instanceof SsrfError) return reply.status(400).send({ error: `This address can't be reached from the server: ${err.message}. A local AI server on your network must be listed in AI_PRIVATE_HOSTS (host:port) by the operator.`, code: 'blocked_address' });
     const status = (err as { statusCode?: number }).statusCode;
     if (status && status < 500) return reply.status(status).send({ error: (err as Error).message, code: 'bad_request' });
     req.log?.error({ err: { message: (err as Error).message, stack: (err as Error).stack } }, 'unhandled');
@@ -114,7 +116,7 @@ export async function buildApp(ctx: AppCtx, opts: { logger?: boolean } = {}): Pr
       app.get(`/${f}`, (_req, reply) => reply.type('image/svg+xml').header('cache-control', 'public, max-age=86400').send(body));
     }
     app.setNotFoundHandler((req, reply) => {
-      if (req.method !== 'GET' || req.url.startsWith('/api/') || req.url.startsWith('/assets/')) return reply.status(404).send({ error: 'Not found', code: 'not_found' });
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || req.url.startsWith('/api/') || req.url.startsWith('/assets/')) return reply.status(404).send({ error: 'Not found', code: 'not_found' });
       return reply.header('content-security-policy', CSP).type('text/html').header('cache-control', 'no-cache').send(indexHtml());
     });
     app.addHook('onSend', async (req, reply, payload) => {

@@ -24,6 +24,15 @@ export function handleStripeEvent(ctx: AppCtx, event: { id: string; type: string
     return true;
   });
   if (!fresh) return { duplicate: true };
+  try { return applyStripeEvent(ctx, event); }
+  catch (e) {
+    // Not applied: forget the event so Stripe's retry is processed instead of answered as a duplicate.
+    ctx.db.run('DELETE FROM webhook_events WHERE provider = ? AND event_id = ?', 'stripe', event.id);
+    throw e;
+  }
+}
+
+function applyStripeEvent(ctx: AppCtx, event: { id: string; type: string; data: { object: Record<string, unknown> } }) {
   const o = event.data.object as Record<string, any>;
   const orgId: string | undefined = o.metadata?.org_id ?? o.client_reference_id;
   const planId: string | undefined = o.metadata?.plan_id;

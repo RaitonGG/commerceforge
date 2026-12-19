@@ -98,12 +98,17 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppCtx) {
   app.post('/api/auth/signin', async (req, reply) => {
     const body = SignIn.parse(req.body);
     rateLimit(`signin:${req.ip}`, 20, 15 * 60_000);
-    rateLimit(`signin:${body.email.toLowerCase()}`, 8, 15 * 60_000);
+    // Failed attempts per account and client: a stranger elsewhere cannot lock the owner out,
+    // and successful sign-ins never count.
+    const failKey = `signin-fail:${body.email.toLowerCase()}:${req.ip}`;
+    const prior = hits.get(failKey);
+    if (prior && prior.reset > Date.now() && prior.n >= 8) throw new HttpError(429, 'Too many failed attempts. Wait a few minutes and try again.');
     const user = ctx.db.get<{ id: string; password_hash: string }>('SELECT id, password_hash FROM users WHERE email = ?', body.email);
     // Verify against a dummy hash when the user is unknown so timing does not reveal accounts.
     const ok = await verifyPassword(body.password, user?.password_hash ?? 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');
     if (!user || !ok) {
       audit(ctx, { action: 'auth.signin_failed', target: body.email.toLowerCase(), ip: req.ip });
+      try { rateLimit(failKey, 1_000_000, 15 * 60_000); } catch { /* counting only */ }
       throw new HttpError(401, 'Email or password is incorrect.');
     }
     const m = ctx.db.get<{ org_id: string }>('SELECT org_id FROM memberships WHERE user_id = ? ORDER BY created_at LIMIT 1', user.id);

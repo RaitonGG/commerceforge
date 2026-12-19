@@ -49,7 +49,7 @@ export function registerDiscoverRoutes(app: FastifyInstance, ctx: AppCtx) {
       minDuration: q.minDuration ? Number(q.minDuration) : undefined, maxDuration: q.maxDuration ? Number(q.maxDuration) : undefined,
       minRunDays: q.minRunDays ? Number(q.minRunDays) : undefined, minReach: q.minReach ? Number(q.minReach) : undefined,
       favorites: q.favorites === 'true', collection: q.collection, sort: q.sort as ListFilters['sort'],
-      limit: q.limit ? Number(q.limit) : undefined, offset: q.offset ? Number(q.offset) : undefined, includeSample: q.includeSample !== 'false',
+      limit: q.limit ? Number(q.limit) : undefined, offset: q.offset ? Number(q.offset) : undefined, includeSample: q.includeSample === undefined ? ctx.cfg.sampleMode : q.includeSample !== 'false',
     };
     return listAds(ctx, org(req), f);
   });
@@ -76,7 +76,7 @@ export function registerDiscoverRoutes(app: FastifyInstance, ctx: AppCtx) {
   app.get('/api/discover/groups', async (req) => {
     const q = req.query as Record<string, string>;
     const s = settings(org(req));
-    return { groups: listGroups(ctx, org(req), { includeSample: q.includeSample !== 'false', weights: s.discover?.weights ?? DEFAULT_WEIGHTS, q: q.q }), weights: s.discover?.weights ?? DEFAULT_WEIGHTS, defaults: DEFAULT_WEIGHTS, labels: SIGNAL_LABELS };
+    return { groups: listGroups(ctx, org(req), { includeSample: q.includeSample === undefined ? ctx.cfg.sampleMode : q.includeSample !== 'false', weights: s.discover?.weights ?? DEFAULT_WEIGHTS, q: q.q }), weights: s.discover?.weights ?? DEFAULT_WEIGHTS, defaults: DEFAULT_WEIGHTS, labels: SIGNAL_LABELS };
   });
 
   app.put('/api/discover/weights', async (req) => {

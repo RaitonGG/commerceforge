@@ -128,7 +128,8 @@ export function registerIntegrationRoutes(app: FastifyInstance, ctx: AppCtx) {
     if (ctx.db.get('SELECT 1 FROM memberships WHERE user_id = ? AND org_id = ?', userId, org(req))) throw new HttpError(409, 'Already a member.');
     ctx.db.run('INSERT INTO memberships (user_id, org_id, role, created_at) VALUES (?,?,?,?)', userId, org(req), b.role, now());
     audit(ctx, { orgId: org(req), userId: req.auth!.userId, action: 'member.added', target: userId, meta: { role: b.role }, ip: req.ip });
-    return { ok: true, existingAccount: !!existing };
+    void existing;
+    return { ok: true };
   });
 
   app.delete('/api/members/:userId', async (req) => {

@@ -60,8 +60,8 @@ export function derivePipeline(s: PipelineSnapshot): StageView[] {
   const source = !discoverDone
     ? view('source', 'blocked', 'Finish Discover first.', [], ['Product from Discover'])
     : view('source',
-      sourceDone ? (srcStale.length ? 'review' : 'completed') : s.source.offers > 0 ? (s.source.primary ? 'needs_input' : 'review') : 'ready',
-      sourceDone ? (s.source.priceCents != null && s.source.currency ? `Sells at ${(s.source.priceCents / 100).toFixed(2)} ${s.source.currency}${s.source.breakEvenRoas != null ? `, break-even ROAS ${s.source.breakEvenRoas.toFixed(2)}` : ', no profit at this price'}${s.source.assumed ? ' (with assumed price or fees)' : ''}.` : 'Primary supplier chosen, economics complete.') : s.source.offers > 0 ? (s.source.primary ? 'Complete the unit economics.' : `${s.source.offers} offers to compare.`) : 'Find suppliers for this product.',
+      sourceDone ? (srcStale.length || s.source.assumed ? 'review' : 'completed') : s.source.offers > 0 ? (s.source.primary ? 'needs_input' : 'review') : 'ready',
+      sourceDone ? (s.source.priceCents != null && s.source.currency ? `Sells at ${(s.source.priceCents / 100).toFixed(2)} ${s.source.currency}${s.source.breakEvenRoas != null ? `, break-even ROAS ${s.source.breakEvenRoas.toFixed(2)}` : ', no profit at this price'}${s.source.assumed ? '. Price and fees are assumed: confirm them in the calculator' : ''}.` : 'Primary supplier chosen, economics complete.') : s.source.offers > 0 ? (s.source.primary ? 'Complete the unit economics.' : `${s.source.offers} offers to compare.`) : 'Find suppliers for this product.',
       srcStale, sourceDone ? [] : [!s.source.primary ? 'Primary supplier' : '', !s.source.economicsComplete ? 'Complete economics' : ''].filter(Boolean));
 
   const buildStale: string[] = [];

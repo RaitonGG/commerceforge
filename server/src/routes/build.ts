@@ -102,7 +102,7 @@ export function registerBuildRoutes(app: FastifyInstance, ctx: AppCtx) {
     ctx.db.run('UPDATE stores SET published = ?, shopify_shop = ? WHERE project_id = ?', JSON.stringify(published), shop ?? null, p.id);
     activity(ctx, { orgId: p.org_id, projectId: p.id, userId, action: 'build.pushed_to_shopify', detail: { version, shop } });
     return published;
-  });
+  }, { manualRetry: false });
 
   app.get('/api/projects/:id/build', async (req) => storeView(ctx, getProject(ctx, org(req), (req.params as { id: string }).id)));
 
@@ -181,6 +181,8 @@ export function registerBuildRoutes(app: FastifyInstance, ctx: AppCtx) {
     const { confirmShop, version } = z.object({ confirmShop: z.string(), version: z.number().int() }).parse(req.body);
     const row = storeRow(ctx, p.id);
     if (!row?.approved_version || row.approved_version !== version) throw new HttpError(409, 'Approve this version before pushing it to Shopify.');
+    const already = JSON.parse((row as { published?: string | null }).published ?? 'null') as { version?: number; shop?: string } | null;
+    if (already?.version === version) throw new HttpError(409, `Version ${version} is already in ${already.shop ?? 'your store'} as a draft. Approve a new version to push again.`, 'already_published');
     const creds = providerCtx(ctx, p.org_id, 'shopify').credentials;
     if (!creds?.shop || !creds.accessToken) throw new HttpError(412, 'Connect your Shopify store first.', 'missing_credentials');
     if (confirmShop !== creds.shop) throw new HttpError(400, `Type ${creds.shop} to confirm.`);

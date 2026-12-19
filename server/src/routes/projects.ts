@@ -83,7 +83,7 @@ export function registerProjectRoutes(app: FastifyInstance, ctx: AppCtx) {
     if (req.auth!.role === 'member') throw new HttpError(403, 'Only owners and admins can delete projects.');
     const { confirm } = z.object({ confirm: z.string() }).parse(req.body ?? {});
     if (confirm !== p.name) throw new HttpError(400, 'Type the project name to confirm deletion.');
-    const live = ctx.db.get<{ n: number }>(`SELECT COUNT(*) n FROM campaigns WHERE project_id = ? AND json_extract(state, '$.status') IN ('published','publishing')`, p.id)!.n;
+    const live = ctx.db.get<{ n: number }>(`SELECT COUNT(*) n FROM campaigns WHERE project_id = ? AND json_extract(state, '$.status') IN ('published','publishing','paused')`, p.id)!.n;
     if (live) throw new HttpError(409, 'Pause live campaigns before deleting this project.');
     ctx.db.run('DELETE FROM projects WHERE id = ?', p.id);
     activity(ctx, { orgId: p.org_id, userId: req.auth!.userId, action: 'project.deleted', detail: { name: p.name } });

@@ -78,7 +78,10 @@ export function creativeBasis(ctx: AppCtx, p: ProjectRow): string | null {
 }
 
 export function campaignBasis(ctx: AppCtx, p: ProjectRow): string {
-  const approved = ctx.db.all<{ id: string; approved_version: number }>(`SELECT id, approved_version FROM creatives WHERE project_id = ? AND status = 'approved' ORDER BY id`, p.id);
+  // Each approved creative with the exact video file that would be sent: a re-render changes the basis too.
+  const approved = ctx.db.all<{ id: string; approved_version: number; video: string | null }>(`SELECT c.id, c.approved_version,
+    (SELECT a.id FROM assets a WHERE a.project_id = c.project_id AND a.kind = 'creative_video' AND json_extract(a.meta, '$.creativeId') = c.id AND json_extract(a.meta, '$.version') = c.approved_version ORDER BY a.created_at DESC LIMIT 1) AS video
+    FROM creatives c WHERE c.project_id = ? AND c.status = 'approved' ORDER BY c.id`, p.id);
   const econ = economicsInputs(ctx, p.id);
   const store = ctx.db.get<{ published: string | null }>('SELECT published FROM stores WHERE project_id = ?', p.id);
   const sel = selection(ctx, p.id);

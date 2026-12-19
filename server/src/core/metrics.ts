@@ -17,7 +17,7 @@ export interface Metric<T = number | string | { lower: number; upper: number | n
 export const unavailable = (note?: string): Metric => ({ value: null, provenance: 'unavailable', note });
 
 export function provider<T extends Metric['value']>(value: T | null | undefined, source: string, asOf: string, note?: string): Metric {
-  if (value === null || value === undefined) return { value: null, provenance: 'unavailable', source, note: note ?? `Not supplied by ${source}` };
+  if (value === null || value === undefined || (typeof value === 'number' && !Number.isFinite(value))) return { value: null, provenance: 'unavailable', source, note: note ?? `Not supplied by ${source}` };
   return { value, provenance: 'provider', source, asOf, note };
 }
 

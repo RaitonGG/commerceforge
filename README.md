@@ -21,9 +21,29 @@ docker compose up -d
 
 Open the URL and create the first account; it becomes the administrator and sign-up closes behind it (add members in Settings). Put a TLS reverse proxy (Caddy, nginx, Traefik) in front for public access; the container listens on 127.0.0.1:8787 only.
 
-All data lives in the `commerceforge-data` volume: the SQLite database, uploads, rendered videos and the generated encryption key. Back up the volume. Losing the key means re-entering every connected account.
+All data lives in the `commerceforge-data` volume, mounted at `/data`: the SQLite database, uploads, rendered videos and `secret.key`, which encrypts stored provider credentials. Losing the key means re-entering every connected account.
+
+**Back up** (a consistent copy while running):
+
+```bash
+docker compose exec commerceforge node -e "new (require('node:sqlite').DatabaseSync)('/data/commerceforge.sqlite3').exec(\"VACUUM INTO '/data/backup.sqlite3'\")"
+docker compose exec commerceforge tar czf - -C /data backup.sqlite3 secret.key assets > commerceforge-backup.tgz
+```
+
+**Restore:** start the stack once so the volume exists, stop the app with `docker compose stop`, then copy the archive in with `docker compose run --rm -v "$PWD":/in --entrypoint sh commerceforge -c "tar xzf /in/commerceforge-backup.tgz -C /data && mv /data/backup.sqlite3 /data/commerceforge.sqlite3"` and `docker compose up -d`. Keep `secret.key` with the database it came from.
+
+**Update:** `git pull && docker compose build && docker compose up -d`. Migrations run at start and only add tables and columns; take a backup first anyway. These backup and restore commands have not yet been run against a real Docker host.
 
 Need a server? A small VPS with 1 vCPU and 2 GB RAM is enough. If the operator has configured a hosting referral link it appears on the Plan page with its disclosure.
+
+### What it looks like
+
+| | |
+|---|---|
+| ![Dashboard, dark theme](docs/screenshots/dashboard-dark.jpg) | ![Source: supplier picked, unit economics](docs/screenshots/fresh-source-autopicked.jpg) |
+| ![Launch: values carried over from earlier stages](docs/screenshots/launch-carried-over-after.jpg) | ![The spend authorization dialog](docs/screenshots/authorize-dialog.jpg) |
+
+Screenshots are of the labelled sample project; no real ads, suppliers or spend.
 
 ### Node (development)
 

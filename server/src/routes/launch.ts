@@ -220,7 +220,7 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
     name: z.string().max(200), objective: z.string(), destinationUrl: z.string().max(2000), creativeIds: z.array(z.string()).max(10),
     primaryText: z.string().max(2200), headline: z.string().max(100), cta: z.string().max(40), countries: z.array(z.string().length(2)).max(50),
     ageMin: z.number().int(), ageMax: z.number().int(), placements: z.enum(['automatic', 'feeds', 'stories_reels']),
-    dailyBudgetCents: z.number().int(), currency: z.string().length(3), startDate: z.string(), endDate: z.string(), pixelId: z.string().max(40).optional(),
+    dailyBudgetCents: z.number().int().max(100_000_000), currency: z.string().length(3), startDate: z.string(), endDate: z.string(), pixelId: z.string().max(40).optional(),
   }).partial();
 
   app.put('/api/campaigns/:cid', async (req) => {
@@ -234,6 +234,9 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
     let next: CampaignState;
     try { next = edit(state, { ...patch, countries: patch.countries?.map(c => c.toUpperCase()) }); } catch (e) { campaignError(e); }
     if (state.authorization && !next.authorization) activity(ctx, { orgId: p.org_id, projectId: p.id, userId: req.auth!.userId, action: 'launch.authorization_dropped', detail: { campaignId: row.id, reason: 'edited' } });
+    // A real edit drops the authorization and accepts the current upstream state; a no-op edit changes nothing,
+    // so it can never clear a stale flag while an authorization is kept.
+    if (next === state) return view(ctx, p, row);
     save(ctx, row.id, next, campaignBasis(ctx, p));
     return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);
   });
@@ -375,7 +378,7 @@ export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
   /** Lowering applies at once; raising above the authorized maximum needs the new exact maximum confirmed. */
   app.post('/api/campaigns/:cid/budget', async (req) => {
     requireRole(req, ['owner', 'admin']);
-    const { dailyBudgetCents, confirmMaxSpendCents } = z.object({ dailyBudgetCents: z.number().int().positive(), confirmMaxSpendCents: z.number().int().positive().optional() }).parse(req.body);
+    const { dailyBudgetCents, confirmMaxSpendCents } = z.object({ dailyBudgetCents: z.number().int().positive().max(100_000_000), confirmMaxSpendCents: z.number().int().positive().optional() }).parse(req.body);
     const { row } = load(ctx, org(req), (req.params as { cid: string }).cid);
     const p = getProject(ctx, row.org_id, row.project_id);
     const { state, next } = await exclusive(row.id, async () => {
