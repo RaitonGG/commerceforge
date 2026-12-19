@@ -211,7 +211,7 @@ Everything is in `.env` (see `.env.example`) and `config/plans.json`.
 | `ALLOW_LIVE_PUBLISH` | Lets a non-production server publish campaigns. Off by default; development and tests never publish. |
 | `ALLOW_LIVE_BILLING` | Lets Stripe use live keys. Off by default. |
 | `config/plans.json` | Hosted plans in euros: price, active products, team members, jobs at once and an optional render cap. Monthly AI credits are 10% of the price. |
-| `GEMINI_API_KEY` | Turns on the built-in CommerceForge AI models and product images. Hosted: paid with credits. Self-hosted: you pay Google directly. |
+| `GEMINI_API_KEY` | Hosted edition only: turns on the built-in CommerceForge AI models and product images, paid with credits. Self-hosted installs add AI under Settings → AI models. |
 | `AI_EUR_PER_USD` | Euros per dollar used to price credits from Google's dollar prices. Default 1.0. |
 
 Provider keys (Meta, TikTok, AliExpress, Shopify, AI models) are added in the app under **Integrations**, per workspace. They are encrypted at rest and never sent to the browser.

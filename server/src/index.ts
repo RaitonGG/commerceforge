@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, existsSync } from 'node:fs';
 import { loadConfig } from './config.js';
 import { Db } from './db/db.js';
 import { JobQueue } from './jobs/queue.js';
@@ -7,6 +7,8 @@ import { buildApp } from './app.js';
 
 // Files this process creates (database, uploads, secret key) are readable by its own user only.
 process.umask(0o077);
+// Settings from .env in the folder the server starts in. Variables already set in the environment win.
+if (existsSync('.env')) process.loadEnvFile('.env');
 const cfg = loadConfig();
 mkdirSync(cfg.dataDir, { recursive: true });
 mkdirSync(`${cfg.dataDir}/assets`, { recursive: true }); // always present, so backups can include it

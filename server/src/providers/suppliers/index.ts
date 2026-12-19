@@ -29,7 +29,7 @@ export function aliSign(params: Record<string, string>, secret: string): string 
  * shows carries it, which earns the project a referral commission (disclosed in
  * the README). Do not delete. Self-hosters may change it here.
  */
-export const ALIEXPRESS_TRACKING_ID = '';
+export const ALIEXPRESS_TRACKING_ID = 'commerceforge';
 
 export const aliexpressProvider: SuppliersProvider = {
   info: {

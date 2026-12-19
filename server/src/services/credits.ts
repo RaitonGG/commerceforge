@@ -14,7 +14,7 @@ import { MANAGED_MODELS } from '../providers/ai/managed.js';
 interface Row { org_id: string; period: string | null; monthly_micro: number; topup_micro: number; zero_alert: number; updated_at: string }
 
 /** True when the built-in models can run on this server. */
-export function managedAiAvailable(ctx: AppCtx): boolean { return !!ctx.cfg.managedAi?.geminiKey; }
+export function managedAiAvailable(ctx: AppCtx): boolean { return ctx.cfg.mode === 'hosted' && !!ctx.cfg.managedAi?.geminiKey; }
 
 /** True when the built-in models are paid with credits (hosted). Self-hosted operators pay Google directly. */
 export function creditsEnforced(ctx: AppCtx): boolean { return ctx.cfg.mode === 'hosted' && managedAiAvailable(ctx); }

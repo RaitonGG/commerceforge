@@ -64,7 +64,8 @@ export function providerCtx(ctx: AppCtx, orgId: string, provider: string): Provi
 
 /** Integrations the server itself provides, so workspaces have nothing to connect. */
 export function serverProvided(ctx: AppCtx, provider: string): boolean {
-  if (provider === 'commerceforge') return !!ctx.cfg.managedAi?.geminiKey;
+  // Built-in AI is a hosted-edition feature. Self-hosted installs set AI up under Settings → AI models.
+  if (provider === 'commerceforge') return ctx.cfg.mode === 'hosted' && !!ctx.cfg.managedAi?.geminiKey;
   return provider === 'aliexpress' && !!ctx.cfg.aliexpress?.appKey && !!ctx.cfg.aliexpress?.appSecret;
 }
 

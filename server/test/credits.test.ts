@@ -142,13 +142,17 @@ describe('credit balances (hosted)', () => {
     await t.close();
   });
 
-  it('self-hosted servers never meter credits', async () => {
+  it('self-hosted servers never meter credits or offer the built-in AI', async () => {
     const t = await makeApp({ cfg: { managedAi: { geminiKey: 'k', eurPerUsd: 1 } } });
     const c = new Client(t.app); await c.signup();
     const orgId = t.ctx.db.get<{ id: string }>('SELECT id FROM orgs LIMIT 1')!.id;
     expect(balance(t.ctx, orgId).enforced).toBe(false);
     expect(() => requireCredits(t.ctx, orgId)).not.toThrow();
     expect(chargeUsage(t.ctx, orgId, 10, 'x')).toBe(0);
+    // Built-in AI is hosted-only: a self-hosted server with the key set neither lists nor uses it.
+    expect(balance(t.ctx, orgId).available).toBe(false);
+    const conns = (await c.get('/api/integrations')).data.connections;
+    expect(conns.some((x: any) => x.info.id === 'commerceforge')).toBe(false);
     await t.close();
   });
 });
