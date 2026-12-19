@@ -40,8 +40,8 @@ export default function Billing() {
             {hosting && <><a className="btn text sm" href={hosting.url} target="_blank" rel="noreferrer noopener sponsored" onClick={() => post('/api/affiliate/click', { program: 'hostinger', context: 'self_hosting' }).catch(() => {})}><Server size={14} />Need a server? Hostinger <ExternalLink size={12} /></a><span className="small muted">{hosting.disclosure}</span></>}
           </div>}
 />
-        {d.plans.map((p: any) => (
-          <PlanCard key={p.id} plan={p} current={!self && d.plan.active && d.plan.plan.id === p.id}
+        {d.plans.map((p: any, i: number) => (
+          <PlanCard key={p.id} plan={p} tier={i} tiers={d.plans.length} current={!self && d.plan.active && d.plan.plan.id === p.id}
             action={self ? <span className="small muted">Available on the hosted edition.</span> :
               d.plan.active && d.plan.plan.id === p.id ? <Badge tone="success">Current</Badge> :
               <Button variant={p.id === 'growth' ? 'filled' : 'outlined'} disabled={!d.checkoutAvailable} loading={checkout.isPending && checkout.variables === p.id} onClick={() => checkout.mutate(p.id)}>{d.plan.active ? 'Switch' : 'Choose'} {p.name}</Button>} />
@@ -63,9 +63,16 @@ function UsageStat({ label, value, max }: { label: string; value: number; max: n
   );
 }
 
-function PlanCard({ plan, current, highlight, action, extra }: { plan: any; current?: boolean; highlight?: boolean; action: React.ReactNode; extra?: string[] }) {
-  // Every paid plan includes 10% of its price as monthly AI credits (server/src/core/credits.ts).
-  const features: string[] = extra ?? [...(plan.priceCents > 0 ? [`${money(Math.round(plan.priceCents * 0.1), plan.currency)} of AI credits every month`] : []), ...(plan.features ?? [])];
+/** Credit wording by tier, cheapest first. Amounts are not shown on purpose. */
+function creditsLine(tier: number, tiers: number): string {
+  if (tier === 0) return 'AI credits every month';
+  if (tier === tiers - 1 && tiers > 2) return 'The most AI credits every month';
+  return 'More AI credits every month';
+}
+
+function PlanCard({ plan, current, highlight, action, extra, tier = 0, tiers = 1 }: { plan: any; current?: boolean; highlight?: boolean; action: React.ReactNode; extra?: string[]; tier?: number; tiers?: number }) {
+  // Paid plans include monthly AI credits (10% of the price, server/src/core/credits.ts); the card names no amount.
+  const features: string[] = extra ?? [...(plan.priceCents > 0 ? [creditsLine(tier, tiers)] : []), ...(plan.features ?? [])];
   return (
     <article className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 14, border: current || highlight ? '1.5px solid var(--primary)' : undefined }}>
       <div className="stack" style={{ gap: 4 }}><b style={{ font: 'var(--t-title-m)' }}>{plan.name}</b><span className="small muted">{plan.blurb}</span></div>

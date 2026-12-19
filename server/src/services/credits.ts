@@ -1,8 +1,8 @@
 import type { AppCtx } from '../context.js';
 import { now } from '../db/db.js';
 import { HttpError } from '../http/errors.js';
-import { orgPlan } from './billing.js';
-import { monthlyAllowanceMicro, spend, periodOf, nextReset, creditForCost, MICRO, TOPUP_PACKS_CENTS, TOPUP_MIN_CENTS, TOPUP_MAX_CENTS } from '../core/credits.js';
+import { orgPlan, subscription } from './billing.js';
+import { monthlyAllowanceMicro, spend, creditForCost, MICRO, TOPUP_PACKS_CENTS, TOPUP_MIN_CENTS, TOPUP_MAX_CENTS } from '../core/credits.js';
 import { MANAGED_MODELS } from '../providers/ai/managed.js';
 
 /**
@@ -23,25 +23,43 @@ function ledger(ctx: AppCtx, orgId: string, kind: string, monthly: number, topup
   ctx.db.run('INSERT INTO credit_ledger (org_id, kind, monthly_delta, topup_delta, ref, note, at) VALUES (?,?,?,?,?,?,?)', orgId, kind, monthly, topup, ref, note, now());
 }
 
-/** The org's balance row, with the monthly credit refilled when a new month has started. */
+/** The org's balance row, created empty on first use. */
 function current(ctx: AppCtx, orgId: string): Row {
-  const period = periodOf(ctx.now());
   return ctx.db.tx(() => {
     let row = ctx.db.get<Row>('SELECT * FROM credit_balances WHERE org_id = ?', orgId);
     if (!row) {
       ctx.db.run('INSERT INTO credit_balances (org_id, period, monthly_micro, topup_micro, zero_alert, updated_at) VALUES (?, NULL, 0, 0, 0, ?)', orgId, now());
       row = ctx.db.get<Row>('SELECT * FROM credit_balances WHERE org_id = ?', orgId)!;
     }
-    if (row.period !== period) {
-      const { plan, active } = orgPlan(ctx, orgId);
-      const allowance = active && ctx.cfg.mode === 'hosted' ? monthlyAllowanceMicro(plan.priceCents) : 0;
-      // Unused monthly credit does not roll over: the bucket is set, not added to.
-      ctx.db.run('UPDATE credit_balances SET period = ?, monthly_micro = ?, updated_at = ? WHERE org_id = ?', period, allowance, now(), orgId);
-      ledger(ctx, orgId, 'monthly_refill', allowance - row.monthly_micro, 0, `${orgId}:${period}`, plan.name);
-      row = ctx.db.get<Row>('SELECT * FROM credit_balances WHERE org_id = ?', orgId)!;
-    }
     return row;
   });
+}
+
+/**
+ * Reset the monthly credit when the subscription is charged (first payment and
+ * every renewal, on the customer's own billing date). Unused monthly credit
+ * does not roll over: the bucket is set, not added to. Applied once per
+ * invoice. Returns false when that invoice was already applied.
+ */
+export function refillMonthly(ctx: AppCtx, orgId: string, invoiceRef: string): boolean {
+  return ctx.db.tx(() => {
+    const row = current(ctx, orgId);
+    if (ctx.db.get('SELECT 1 FROM credit_ledger WHERE kind = ? AND ref = ?', 'monthly_refill', invoiceRef)) return false;
+    const { plan, active } = orgPlan(ctx, orgId);
+    const allowance = active && ctx.cfg.mode === 'hosted' ? monthlyAllowanceMicro(plan.priceCents) : 0;
+    ctx.db.run('UPDATE credit_balances SET period = ?, monthly_micro = ?, zero_alert = CASE WHEN ? > 0 THEN 0 ELSE zero_alert END, updated_at = ? WHERE org_id = ?',
+      now(), allowance, allowance, now(), orgId);
+    ledger(ctx, orgId, 'monthly_refill', allowance - row.monthly_micro, 0, invoiceRef, plan.name);
+    return true;
+  });
+}
+
+/** The subscription ended: monthly credit goes; bought credit stays. */
+export function endMonthly(ctx: AppCtx, orgId: string) {
+  const row = current(ctx, orgId);
+  if (row.monthly_micro <= 0) return;
+  ctx.db.run('UPDATE credit_balances SET monthly_micro = 0, updated_at = ? WHERE org_id = ?', now(), orgId);
+  ledger(ctx, orgId, 'monthly_end', -row.monthly_micro, 0, null, 'Subscription ended');
 }
 
 export function balance(ctx: AppCtx, orgId: string) {
@@ -54,7 +72,8 @@ export function balance(ctx: AppCtx, orgId: string) {
     currency: 'EUR',
     monthlyMicro: monthly, topupMicro: topup, totalMicro: monthly + topup,
     monthlyAllowanceMicro: ctx.cfg.mode === 'hosted' ? monthlyAllowanceMicro(plan.priceCents) : 0,
-    resetsAt: nextReset(ctx.now()),
+    // Next charge of the subscription, when the monthly credit resets. Null without an active subscription.
+    resetsAt: subscription(ctx, orgId)?.status === 'active' ? subscription(ctx, orgId)?.current_period_end ?? null : null,
     zeroAlert: creditsEnforced(ctx) && !!r.zero_alert,
     packsCents: TOPUP_PACKS_CENTS, minCents: TOPUP_MIN_CENTS, maxCents: TOPUP_MAX_CENTS,
     models: MANAGED_MODELS.map(m => ({ id: m.id, name: m.name, blurb: m.blurb })),

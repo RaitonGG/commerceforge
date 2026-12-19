@@ -7,7 +7,7 @@ import { verifyStripeSignature, createCheckout, createPortal } from '../provider
 import { requireRole } from '../http/auth.js';
 import { HttpError } from '../http/errors.js';
 import { audit } from '../services/audit.js';
-import { addTopup } from '../services/credits.js';
+import { addTopup, refillMonthly, endMonthly } from '../services/credits.js';
 import { providerErrorToHttp } from '../services/connections.js';
 import { SELF_HOSTED_PLAN } from '../config.js';
 
@@ -35,6 +35,7 @@ export function handleStripeEvent(ctx: AppCtx, event: { id: string; type: string
 
 function applyStripeEvent(ctx: AppCtx, event: { id: string; type: string; data: { object: Record<string, unknown> } }) {
   const o = event.data.object as Record<string, any>;
+  if (event.type === 'invoice.paid') return applyPaidInvoice(ctx, o);
   const orgId: string | undefined = o.metadata?.org_id ?? o.client_reference_id;
   const planId: string | undefined = o.metadata?.plan_id;
   if (!orgId || !ctx.db.get('SELECT 1 FROM orgs WHERE id = ?', orgId)) return { ignored: 'no org' };
@@ -63,9 +64,38 @@ function applyStripeEvent(ctx: AppCtx, event: { id: string; type: string; data: 
     const cur = subscription(ctx, orgId);
     // Data is never deleted on cancellation; the org simply has no active plan.
     if (cur) applySubscription(ctx, { orgId, planId: cur.plan_id, status: 'canceled', cancelAtPeriodEnd: false });
+    endMonthly(ctx, orgId);
   }
   audit(ctx, { orgId, action: `billing.${event.type}`, meta: { planId } });
   return { ok: true };
+}
+
+/**
+ * A subscription charge was paid (first payment, renewal or plan change): the
+ * monthly AI credit resets now, on the customer's own billing date.
+ */
+function applyPaidInvoice(ctx: AppCtx, o: Record<string, any>) {
+  const subDetails = o.parent?.subscription_details ?? o.subscription_details;
+  const subRef: string | undefined = subDetails?.subscription ?? (typeof o.subscription === 'string' ? o.subscription : o.subscription?.id);
+  if (!subRef) return { ignored: 'not a subscription invoice' };
+  const byRef = ctx.db.get<{ org_id: string }>('SELECT org_id FROM subscriptions WHERE subscription_ref = ?', subRef)
+    ?? (o.customer ? ctx.db.get<{ org_id: string }>('SELECT org_id FROM subscriptions WHERE customer_ref = ?', String(o.customer)) : undefined);
+  const orgId: string | undefined = subDetails?.metadata?.org_id ?? byRef?.org_id;
+  if (!orgId || !ctx.db.get('SELECT 1 FROM orgs WHERE id = ?', orgId)) return { ignored: 'no org' };
+  const line = o.lines?.data?.find((l: any) => l.period?.end) ?? o.lines?.data?.[0];
+  const periodEnd = line?.period?.end ? new Date(Number(line.period.end) * 1000).toISOString() : null;
+  const planId: string | undefined = subDetails?.metadata?.plan_id ?? subscription(ctx, orgId)?.plan_id;
+  // The invoice can arrive before the checkout event: it proves the payment, so the plan is active now.
+  if (planId && ctx.cfg.plans.some(p => p.id === planId)) {
+    const cur = subscription(ctx, orgId);
+    applySubscription(ctx, { orgId, planId, status: 'active', customer: o.customer ?? null, subscription: subRef, periodEnd: periodEnd ?? cur?.current_period_end ?? null, cancelAtPeriodEnd: !!cur?.cancel_at_period_end });
+  } else {
+    // Plan not known yet: fail so Stripe retries once the subscription is recorded.
+    throw new Error('Paid invoice for a subscription that is not recorded yet.');
+  }
+  const refilled = refillMonthly(ctx, orgId, `invoice:${String(o.id)}`);
+  audit(ctx, { orgId, action: 'billing.invoice.paid', meta: { planId, refilled } });
+  return { ok: true, refilled };
 }
 
 export function registerBillingRoutes(app: FastifyInstance, ctx: AppCtx) {

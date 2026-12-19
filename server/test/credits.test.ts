@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { makeApp, Client } from './helpers.js';
-import { monthlyAllowanceMicro, creditForCost, spend, periodOf, nextReset, validTopup, MICRO } from '../src/core/credits.js';
+import { monthlyAllowanceMicro, creditForCost, spend, validTopup, MICRO } from '../src/core/credits.js';
 import { balance, chargeUsage, requireCredits, addTopup } from '../src/services/credits.js';
 import { applySubscription } from '../src/services/billing.js';
 import { handleStripeEvent } from '../src/routes/billing.js';
@@ -34,10 +34,7 @@ describe('credit rules', () => {
     expect(c.hitZero).toBe(false); // already empty: not a new "ran out" moment
   });
 
-  it('refills on the first day of the next month and bounds top-ups', () => {
-    const d = new Date('2026-12-19T10:00:00Z');
-    expect(periodOf(d)).toBe('2026-12');
-    expect(nextReset(d)).toBe('2027-01-01T00:00:00.000Z');
+  it('bounds top-ups', () => {
     expect(validTopup(1000)).toBe(true);
     expect(validTopup(499)).toBe(false);
     expect(validTopup(50_001)).toBe(false);
@@ -50,25 +47,55 @@ async function hostedOrg(now: { d: Date }, fetch?: FetchImpl) {
   t.ctx.now = () => now.d;
   const c = new Client(t.app); await c.signup();
   const orgId = t.ctx.db.get<{ id: string }>('SELECT id FROM orgs LIMIT 1')!.id;
-  applySubscription(t.ctx, { orgId, planId: 'starter', status: 'active' }); // €20 plan → €2 a month
+  applySubscription(t.ctx, { orgId, planId: 'starter', status: 'active', subscription: 'sub_1', customer: 'cus_1' }); // €20 plan → €2 a month
+  paidInvoice(t, 'in_first', '2026-12-14T00:00:00Z', '2027-01-14T00:00:00Z');
   return { t, c, orgId };
 }
 
+/** Stripe's invoice.paid for a subscription charge, in the current API shape. */
+function paidInvoice(t: { ctx: any }, id: string, start: string, end: string, extra: Record<string, unknown> = {}) {
+  const s = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+  return handleStripeEvent(t.ctx, { id: `evt_${id}`, type: 'invoice.paid', data: { object: {
+    id, customer: 'cus_1', status: 'paid',
+    parent: { type: 'subscription_details', subscription_details: { subscription: 'sub_1', metadata: {} } },
+    lines: { data: [{ period: { start: s(start), end: s(end) } }] }, ...extra,
+  } } });
+}
+
 describe('credit balances (hosted)', () => {
-  it('gives the monthly credit, resets it next month without rollover, and keeps bought credit', async () => {
-    const now = { d: new Date('2026-12-05T00:00:00Z') };
+  it('resets the monthly credit on each paid renewal (the billing date), not on the 1st, without rollover', async () => {
+    const now = { d: new Date('2026-12-15T00:00:00Z') };
     const { t, orgId } = await hostedOrg(now);
-    expect(balance(t.ctx, orgId).monthlyMicro).toBe(2 * MICRO);
+    expect(balance(t.ctx, orgId)).toMatchObject({ monthlyMicro: 2 * MICRO, resetsAt: '2027-01-14T00:00:00.000Z' });
     addTopup(t.ctx, orgId, 1000, 'cs_1');
     chargeUsage(t.ctx, orgId, 0.8, 'store'); // €1 of credit
     expect(balance(t.ctx, orgId)).toMatchObject({ monthlyMicro: 1 * MICRO, topupMicro: 10 * MICRO });
-    now.d = new Date('2027-01-02T00:00:00Z');
-    expect(balance(t.ctx, orgId)).toMatchObject({ monthlyMicro: 2 * MICRO, topupMicro: 10 * MICRO }); // reset, not 3
+    now.d = new Date('2027-01-02T00:00:00Z'); // a new calendar month changes nothing
+    expect(balance(t.ctx, orgId).monthlyMicro).toBe(1 * MICRO);
+    paidInvoice(t, 'in_jan', '2027-01-14T00:00:00Z', '2027-02-14T00:00:00Z');
+    paidInvoice(t, 'in_jan', '2027-01-14T00:00:00Z', '2027-02-14T00:00:00Z'); // Stripe retry of the same invoice
+    expect(balance(t.ctx, orgId)).toMatchObject({ monthlyMicro: 2 * MICRO, topupMicro: 10 * MICRO, resetsAt: '2027-02-14T00:00:00.000Z' }); // reset to 2, not 3
+    await t.close();
+  });
+
+  it('a cancelled subscription loses its monthly credit but keeps bought credit', async () => {
+    const now = { d: new Date('2026-12-15T00:00:00Z') };
+    const { t, orgId } = await hostedOrg(now);
+    addTopup(t.ctx, orgId, 500, 'cs_k');
+    handleStripeEvent(t.ctx, { id: 'evt_del', type: 'customer.subscription.deleted', data: { object: { id: 'sub_1', metadata: { org_id: orgId } } } });
+    expect(balance(t.ctx, orgId)).toMatchObject({ monthlyMicro: 0, topupMicro: 5 * MICRO, resetsAt: null });
+    await t.close();
+  });
+
+  it('an invoice for an unknown subscription is retried, not applied', async () => {
+    const now = { d: new Date('2026-12-15T00:00:00Z') };
+    const { t } = await hostedOrg(now);
+    expect(() => handleStripeEvent(t.ctx, { id: 'evt_x', type: 'invoice.paid', data: { object: { id: 'in_x', customer: 'cus_other', parent: { subscription_details: { subscription: 'sub_other', metadata: {} } } } } })).not.toThrow();
     await t.close();
   });
 
   it('raises the prompt each time credit reaches zero, and refuses calls at zero', async () => {
-    const now = { d: new Date('2026-12-05T00:00:00Z') };
+    const now = { d: new Date('2026-12-15T00:00:00Z') };
     const { t, orgId } = await hostedOrg(now);
     chargeUsage(t.ctx, orgId, 5, 'store'); // more than the €2 left
     expect(balance(t.ctx, orgId)).toMatchObject({ totalMicro: 0, zeroAlert: true });
@@ -84,7 +111,7 @@ describe('credit balances (hosted)', () => {
   });
 
   it('credits a paid Stripe top-up once, in euros only', async () => {
-    const now = { d: new Date('2026-12-05T00:00:00Z') };
+    const now = { d: new Date('2026-12-15T00:00:00Z') };
     const { t, orgId } = await hostedOrg(now);
     const ev = (id: string, o: Record<string, unknown>) => ({ id, type: 'checkout.session.completed', data: { object: { id: 'cs_paid', client_reference_id: orgId, metadata: { org_id: orgId, type: 'credit_topup', amount_cents: '2500' }, amount_total: 2500, currency: 'eur', payment_status: 'paid', ...o } } });
     handleStripeEvent(t.ctx, ev('evt_1', {}));
@@ -97,7 +124,7 @@ describe('credit balances (hosted)', () => {
   });
 
   it('runs the built-in model under its CommerceForge name and charges credits', async () => {
-    const now = { d: new Date('2026-12-05T00:00:00Z') };
+    const now = { d: new Date('2026-12-15T00:00:00Z') };
     const seen: string[] = [];
     const fetch: FetchImpl = async (url) => {
       seen.push(url);

@@ -9,7 +9,7 @@ import { useSession } from '../lib/session';
 export interface Credits {
   enforced: boolean; available: boolean; currency: 'EUR';
   monthlyMicro: number; topupMicro: number; totalMicro: number; monthlyAllowanceMicro: number;
-  resetsAt: string; zeroAlert: boolean; packsCents: number[]; minCents: number; maxCents: number;
+  resetsAt: string | null; zeroAlert: boolean; packsCents: number[]; minCents: number; maxCents: number;
   models: { id: string; name: string; blurb: string }[];
   checkoutAvailable: boolean;
   ledger: { kind: string; monthly_delta: number; topup_delta: number; note: string | null; at: string }[];
@@ -74,7 +74,7 @@ export function CreditsPanel() {
           <div className="stack sm">
             <div className="row between small"><span>Monthly credits</span><b className="num">{euros(c.monthlyMicro)} <span className="muted">of {euros(c.monthlyAllowanceMicro)}</span></b></div>
             {c.monthlyAllowanceMicro > 0 && <Meter label="Monthly credits left" value={c.monthlyMicro} max={c.monthlyAllowanceMicro} />}
-            <span className="small muted">Included with your plan. Refilled on {new Date(c.resetsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}; unused monthly credits don't carry over.</span>
+            <span className="small muted">Included with your plan. {c.resetsAt ? `Reset on ${new Date(c.resetsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}, your next billing date` : 'Reset on each billing date'}; unused monthly credits don't carry over.</span>
           </div>
           <div className="row between small"><span>Credits you bought</span><b className="num">{euros(c.topupMicro)}</b></div>
           <span className="small muted">Credits you buy never expire. Monthly credits are always used first.</span>
@@ -85,7 +85,7 @@ export function CreditsPanel() {
         <section className="card"><div className="card-head"><h3>Recent credit activity</h3></div>
           <div className="card-body"><table className="table"><thead><tr><th>What</th><th>When</th><th className="num">Amount</th></tr></thead><tbody>
             {c.ledger.map((l, i) => { const d = l.monthly_delta + l.topup_delta; return (
-              <tr key={i}><td>{l.kind === 'usage' ? `AI ${l.note?.split(' · ')[0] ?? 'use'}` : l.kind === 'topup' ? 'Credits bought' : 'Monthly credits refilled'}</td><td className="muted">{ago(l.at)}</td><td className="num">{d >= 0 ? '+' : '−'}{euros(Math.abs(d)).replace(/^-/, '')}</td></tr>
+              <tr key={i}><td>{l.kind === 'usage' ? `AI ${l.note?.split(' · ')[0] ?? 'use'}` : l.kind === 'topup' ? 'Credits bought' : l.kind === 'monthly_end' ? 'Plan ended' : 'Monthly credits reset'}</td><td className="muted">{ago(l.at)}</td><td className="num">{d >= 0 ? '+' : '−'}{euros(Math.abs(d)).replace(/^-/, '')}</td></tr>
             ); })}
           </tbody></table></div>
         </section>
@@ -113,7 +113,7 @@ export function CreditsPrompt() {
     <Dialog title="You're out of AI credits" onClose={() => dismiss.mutate()} actions={<Button variant="text" onClick={() => dismiss.mutate()}>Not now</Button>}>
       <div className="stack">
         <p style={{ margin: 0 }}>Add credits to keep writing stores and ads with CommerceForge AI. Until then, drafts use the built-in templates.</p>
-        <p className="small muted" style={{ margin: 0 }}>Your monthly credits refill on {new Date(c.resetsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}.</p>
+        {c.resetsAt && <p className="small muted" style={{ margin: 0 }}>Your monthly credits reset on {new Date(c.resetsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}, your next billing date.</p>}
         <BuyCredits c={c} compact />
       </div>
     </Dialog>

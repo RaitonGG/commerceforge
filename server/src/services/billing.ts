@@ -59,7 +59,7 @@ export function applySubscription(ctx: AppCtx, o: { orgId: string; planId: strin
   ctx.db.run(`INSERT INTO subscriptions (org_id, provider, plan_id, status, customer_ref, subscription_ref, current_period_end, cancel_at_period_end, updated_at)
     VALUES (?, 'stripe', ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(org_id) DO UPDATE SET plan_id = excluded.plan_id, status = excluded.status, customer_ref = COALESCE(excluded.customer_ref, customer_ref),
-      subscription_ref = COALESCE(excluded.subscription_ref, subscription_ref), current_period_end = excluded.current_period_end,
+      subscription_ref = COALESCE(excluded.subscription_ref, subscription_ref), current_period_end = COALESCE(excluded.current_period_end, current_period_end),
       cancel_at_period_end = excluded.cancel_at_period_end, updated_at = excluded.updated_at`,
     o.orgId, o.planId, o.status, o.customer ?? null, o.subscription ?? null, o.periodEnd ?? null, o.cancelAtPeriodEnd ? 1 : 0, now());
   ctx.db.run('UPDATE orgs SET plan_id = ? WHERE id = ?', o.planId, o.orgId);

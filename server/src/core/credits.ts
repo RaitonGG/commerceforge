@@ -2,8 +2,9 @@
  * AI credits for the built-in CommerceForge models (hosted edition).
  *
  * Units: micro-euros of credit (1_000_000 = €1.00). Two buckets:
- *  - monthly: 10% of the plan price, refilled at the start of each calendar
- *    month (UTC). Unused monthly credit does not roll over.
+ *  - monthly: 10% of the plan price, reset each time the subscription is
+ *    charged (the customer's own billing date, e.g. every 14th). Unused
+ *    monthly credit does not roll over.
  *  - top-up: bought through Stripe. Never expires.
  * Usage spends monthly credit first, then top-up credit.
  *
@@ -41,14 +42,6 @@ export function spend(b: Buckets, amount: number): { next: Buckets; fromMonthly:
   const before = Math.max(0, b.monthly) + Math.max(0, b.topup);
   const hitZero = before > 0 && next.monthly + next.topup <= 0;
   return { next, fromMonthly, fromTopup, hitZero };
-}
-
-/** Calendar month key, e.g. 2026-12. */
-export function periodOf(d: Date): string { return d.toISOString().slice(0, 7); }
-
-/** First instant of the next calendar month (UTC), when monthly credit refills. */
-export function nextReset(d: Date): string {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString();
 }
 
 /** Top-up amounts offered, in euro cents. A custom amount must fall within the limits. */

@@ -83,13 +83,13 @@ Every plan has every feature. Hosted plans differ in how many products you run a
 | Jobs running at once | Your server | 2 | 4 | 8 |
 | All five stages | ✓ | ✓ | ✓ | ✓ |
 | Video renders | Unlimited | Unlimited | Unlimited | Unlimited |
-| CommerceForge AI credits every month | — | €2 | €4.90 | €9.90 |
+| CommerceForge AI credits every month | — | ✓ | More | Most |
 | AI | Your own key or local model | CommerceForge AI, or your own key | CommerceForge AI, or your own key | CommerceForge AI, or your own key |
 | AI agents over MCP (ChatGPT, Claude…) | ✓ | ✓ | ✓ | ✓ |
 | Server and updates | You | Us | Us | Us |
 | | [Deploy on Hostinger →](#self-host-in-one-click) | [Get Starter →](#hosted) | [Get Growth →](#hosted) | [Get Scale →](#hosted) |
 
-Ad spend is billed by Meta or TikTok to your own ad account; CommerceForge never marks it up. Hosted plans include CommerceForge AI (Flash, Dropshipper and Retailer models, plus product images) with monthly credits worth 10% of the plan. Monthly credits refill each month and don't carry over. You can buy more at any time in Settings → AI credits; bought credits never expire. Or skip credits and use your own AI key.
+Ad spend is billed by Meta or TikTok to your own ad account; CommerceForge never marks it up. Hosted plans include CommerceForge AI (Flash, Dropshipper and Retailer models, plus product images) with AI credits every month; bigger plans include more. Monthly credits reset on your billing date and don't carry over. You can buy more at any time in Settings → AI credits; bought credits never expire. Or skip credits and use your own AI key.
 
 ### Hosted
 
