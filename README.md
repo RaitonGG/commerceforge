@@ -71,10 +71,6 @@
 
 Setup for every client: [docs/MCP.md](docs/MCP.md).
 
-## See it in five minutes
-
-Every new workspace includes a **guided sample project** with fictional ads, suppliers and numbers, clearly labelled on every screen. Walk it from Discover to the spend dialog with no accounts and no keys. Sample projects can never publish or spend.
-
 ## Pricing
 
 Every plan has every feature. Hosted plans differ in how many products you run at once and how big your team is.

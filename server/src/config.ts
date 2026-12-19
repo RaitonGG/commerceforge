@@ -109,7 +109,8 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     secretKey: overrides.secretKey ?? loadSecret(dataDir),
     // Self-hosted: only the first account signs up; the owner adds members. Hosted: open unless turned off.
     allowSignup: mode === 'hosted' ? process.env.ALLOW_SIGNUP !== 'false' : process.env.ALLOW_SIGNUP === 'true',
-    sampleMode: process.env.SAMPLE_MODE !== 'false',
+    // Fictional demo data, used to take the README screenshots. Off unless SAMPLE_MODE=true.
+    sampleMode: process.env.SAMPLE_MODE === 'true',
     plans: loadPlans(root),
     stripe: { secretKey: process.env.STRIPE_SECRET_KEY, webhookSecret: process.env.STRIPE_WEBHOOK_SECRET },
     shopify: {

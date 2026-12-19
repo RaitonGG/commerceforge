@@ -49,7 +49,7 @@ The server uses MCP's Streamable HTTP transport with JSON responses. It keeps no
 
 ### 3. Ask for something
 
-> Use the sample project: run Discover, pick the best product group, choose the cheapest supplier that ships to Germany, write and approve the store, write two video concepts, approve the first, render it in 9:16 and prepare a Meta campaign for Germany at €20 a day. Stop before authorizing.
+> Run Discover for neck fans in Germany, pick the best product group, choose the cheapest supplier that ships to Germany, write and approve the store, write two video concepts, approve the first, render it in 9:16 and prepare a Meta campaign for Germany at €20 a day. Stop before authorizing.
 
 ## Tools
 

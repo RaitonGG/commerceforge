@@ -22,3 +22,22 @@ describe('sample product photos', () => {
     await t.close();
   });
 });
+
+describe('demo data is off by default', () => {
+  it('offers no demo project and lists no demo providers unless SAMPLE_MODE=true', async () => {
+    const { loadConfig } = await import('../src/config.js');
+    const prev = process.env.SAMPLE_MODE; delete process.env.SAMPLE_MODE;
+    expect(loadConfig({}).sampleMode).toBe(false);
+    process.env.SAMPLE_MODE = 'true';
+    expect(loadConfig({}).sampleMode).toBe(true);
+    if (prev === undefined) delete process.env.SAMPLE_MODE; else process.env.SAMPLE_MODE = prev;
+
+    const t = await makeApp({ cfg: { sampleMode: false } });
+    const { Client } = await import('./helpers.js');
+    const c = new Client(t.app); await c.signup();
+    expect((await c.post('/api/onboarding/sample')).statusCode).toBe(403);
+    expect((await c.get('/api/providers')).data.some((p: any) => p.id === 'sample')).toBe(false);
+    expect((await c.get('/api/auth/me')).data.sampleMode).toBe(false);
+    await t.close();
+  });
+});

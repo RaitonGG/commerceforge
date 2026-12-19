@@ -14,7 +14,11 @@ export function registerMiscRoutes(app: FastifyInstance, ctx: AppCtx) {
 
   app.get('/api/health', async () => ({ ok: true, at: now() }));
 
-  app.get('/api/providers', async () => allProviderInfo());
+  app.get('/api/providers', async () => {
+    const all = allProviderInfo();
+    // The fictional demo providers are listed only when demo data is on.
+    return ctx.cfg.sampleMode ? all : all.filter(p => p.id !== 'sample');
+  });
 
   /** Referral links for setup screens (self-hosting, Shopify), only when an operator configured a real link. */
   app.get('/api/referrals', async () => {

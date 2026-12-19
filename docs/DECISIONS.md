@@ -28,9 +28,9 @@ The built-in composer records with Canvas + MediaRecorder: MP4 (H.264) where the
 
 Supplier prices in another currency are shown but never converted. The user enters the cost in the project currency at the rate their card actually charges. A guessed rate would make the break-even numbers look exact when they are not.
 
-## Sample project lives in its own project
+## Demo data is off unless you turn it on
 
-The sample is a normal project flagged `is_sample`, with fictional ads, suppliers and art drawn in code. Every screen labels it, and the authorization and publish paths refuse it on the server.
+A fictional demo project exists only to take the README screenshots and for development. It is off by default (2026-12-19, owner's call: a made-up project in a real workspace makes no sense). `SAMPLE_MODE=true` turns it on: the demo ads and suppliers appear and a "guided sample" card offers the project. It is a normal project flagged `is_sample`, labelled on every screen, and the authorization and publish paths refuse it on the server. Its product photos are in `assets/sample/`.
 
 ## Hosted plans sell hosting, not limits (2026-12-19)
 

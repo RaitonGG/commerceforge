@@ -28,19 +28,27 @@ export default function Dashboard() {
   const real = d.projects.filter((p: any) => !p.isSample);
   const sampleProject = d.projects.find((p: any) => p.isSample);
   const first = d.projects.length === 0;
+  const demo = !!me.sampleMode;
   return (
     <>
-      <PageHead title={`Good to see you, ${me.user?.name.split(' ')[0]}`} sub={first ? 'Start with the guided sample, or create a project for a product you already have in mind.' : 'Pick up where you left off.'}
+      <PageHead title={`Good to see you, ${me.user?.name.split(' ')[0]}`} sub={first ? (demo ? 'Start with the guided sample, or create a project for a product you already have in mind.' : 'Connect your accounts, then find a product or start from one you already sell.') : 'Pick up where you left off.'}
         actions={<><Button variant="outlined" icon={<Radar size={18} />} onClick={() => nav('/discover')}>Discover products</Button><NewProjectButton /></>} />
 
       {first && (
         <section className="card" style={{ overflow: 'hidden', marginBottom: 24 }}>
           <div className="grid c2" style={{ gap: 0 }}>
             <div className="card-body stack lg" style={{ padding: 32 }}>
-              <span className="eyebrow">Guided sample</span>
-              <h2 style={{ font: 'var(--t-title-l)', margin: 0 }}>Walk a product from ad to campaign draft</h2>
-              <p className="muted" style={{ margin: 0 }}>A separate project filled with fictional ads and suppliers. Every screen is labelled “Sample data”, and nothing in it can be published or spend money.</p>
-              <div className="row wrap"><Button variant="filled" size="lg" icon={sample.isPending ? undefined : <FlaskConical size={18} />} loading={sample.isPending} onClick={() => sample.mutate()}>Open the sample project</Button><NewProjectButton variant="text" label="Skip, start my own" /></div>
+              {demo ? (<>
+                <span className="eyebrow">Guided sample</span>
+                <h2 style={{ font: 'var(--t-title-l)', margin: 0 }}>Walk a product from ad to campaign draft</h2>
+                <p className="muted" style={{ margin: 0 }}>A separate project filled with fictional ads and suppliers. Every screen is labelled “Sample data”, and nothing in it can be published or spend money.</p>
+                <div className="row wrap"><Button variant="filled" size="lg" icon={sample.isPending ? undefined : <FlaskConical size={18} />} loading={sample.isPending} onClick={() => sample.mutate()}>Open the sample project</Button><NewProjectButton variant="text" label="Skip, start my own" /></div>
+              </>) : (<>
+                <span className="eyebrow">Get started</span>
+                <h2 style={{ font: 'var(--t-title-l)', margin: 0 }}>From a winning ad to a campaign draft</h2>
+                <p className="muted" style={{ margin: 0 }}>Connect the Meta or TikTok ad library to see what is selling, and a supplier to check the numbers. Already have a product? Start a project with it now.</p>
+                <div className="row wrap"><Button variant="filled" size="lg" icon={<PlugZap size={18} />} onClick={() => nav("/integrations")}>Connect your accounts</Button><NewProjectButton variant="text" label="Start with my own product" /></div>
+              </>)}
             </div>
             <div style={{ background: 'var(--surface-c-low)', padding: 32, borderLeft: '1px solid var(--outline-variant)' }}>
               <ol className="stack" style={{ margin: 0, paddingLeft: 18 }}>
@@ -102,7 +110,7 @@ export default function Dashboard() {
         <section className="card">
           <div className="card-head"><h2>Connections</h2><Link to="/integrations" className="btn text sm">Manage</Link></div>
           <div className="card-body">
-            {d.connections.length === 0 ? <div className="stack sm"><span className="muted">No providers connected. The sample and the template generators work without any.</span><Link to="/integrations" className="row"><PlugZap size={16} />Connect a provider</Link></div> :
+            {d.connections.length === 0 ? <div className="stack sm"><span className="muted">No providers connected yet. Built-in templates write stores and ad concepts without any.</span><Link to="/integrations" className="row"><PlugZap size={16} />Connect a provider</Link></div> :
               <ul className="stack sm" style={{ listStyle: 'none', margin: 0, padding: 0 }}>{d.connections.map((c: any) => <li key={c.provider} className="row between"><span>{titleCase(c.provider)}</span><Status value={c.status} /></li>)}</ul>}
           </div>
         </section>

@@ -94,7 +94,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppCtx) {
     return {
       user: { id: req.auth.userId, email: req.auth.email, name: req.auth.name, role: req.auth.role, isInstanceAdmin: req.auth.isInstanceAdmin, prefs },
       org: { id: org.id, name: org.name, planId: org.plan_id, settings: json(org.settings, {}) },
-      orgs, csrf: req.auth.csrf, mode: ctx.cfg.mode,
+      orgs, csrf: req.auth.csrf, mode: ctx.cfg.mode, sampleMode: ctx.cfg.sampleMode,
     };
   });
 
