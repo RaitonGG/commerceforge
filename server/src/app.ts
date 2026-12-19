@@ -1,0 +1,120 @@
+import Fastify, { type FastifyInstance } from 'fastify';
+import cookie from '@fastify/cookie';
+import fstatic from '@fastify/static';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { ZodError } from 'zod';
+import type { AppCtx } from './context.js';
+import { HttpError } from './http/errors.js';
+import { loadAuth, registerAuthRoutes } from './http/auth.js';
+import { ProviderError } from './providers/types.js';
+import { CampaignError } from './core/campaign.js';
+import { safeEqual } from './security.js';
+import { findRoot } from './config.js';
+import { orgPlan } from './services/billing.js';
+import { registerProjectRoutes } from './routes/projects.js';
+import { registerDiscoverRoutes } from './routes/discover.js';
+import { registerSourceRoutes } from './routes/source.js';
+import { registerBuildRoutes } from './routes/build.js';
+import { registerCreateRoutes } from './routes/create.js';
+import { registerLaunchRoutes } from './routes/launch.js';
+import { registerAssetRoutes } from './routes/assets.js';
+import { registerIntegrationRoutes } from './routes/integrations.js';
+import { registerBillingRoutes } from './routes/billing.js';
+import { registerMiscRoutes } from './routes/misc.js';
+
+/** Routes reachable without a session. Everything else under /api needs one. */
+const PUBLIC = [/^\/api\/auth\/(me|signin|signup)$/, /^\/api\/health$/, /^\/api\/sample-media\//, /^\/api\/public\//, /^\/api\/billing\/webhook$/, /^\/api\/referrals$/];
+/** Mutating routes exempt from the CSRF header: first sign-in has no token yet; the webhook is signed. */
+const NO_CSRF = [/^\/api\/auth\/(signin|signup)$/, /^\/api\/billing\/webhook$/];
+
+const CSP = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https:",
+  "media-src 'self' blob:", "font-src 'self' data:", "connect-src 'self'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'", "object-src 'none'",
+].join('; ');
+
+export async function buildApp(ctx: AppCtx, opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: opts.logger ? { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'req.headers["stripe-signature"]'] } : false,
+    bodyLimit: 2 * 1024 * 1024,
+    trustProxy: process.env.TRUST_PROXY === 'true',
+  });
+  ctx.jobs.concurrencyFor = (orgId) => orgPlan(ctx, orgId).plan.jobConcurrency;
+
+  await app.register(cookie);
+
+  // JSON parser that keeps the raw text, needed to verify Stripe webhook signatures.
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {
+    (req as unknown as { rawBody: string }).rawBody = body as string;
+    if (!body) return done(null, {});
+    try { done(null, JSON.parse(body as string)); }
+    catch { done(new HttpError(400, 'Invalid JSON body.'), undefined); }
+  });
+
+  app.addHook('onRequest', async (req, reply) => {
+    reply.header('x-content-type-options', 'nosniff').header('referrer-policy', 'strict-origin-when-cross-origin')
+      .header('x-frame-options', 'DENY').header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+    const path = req.url.split('?')[0];
+    if (!path.startsWith('/api/')) return;
+    reply.header('cache-control', 'no-store');
+    req.auth = loadAuth(ctx, req);
+    if (!req.auth && !PUBLIC.some(r => r.test(path))) throw new HttpError(401, 'Sign in to continue.', 'unauthenticated');
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && !NO_CSRF.some(r => r.test(path))) {
+      const origin = req.headers.origin;
+      if (origin) {
+        const host = req.headers['x-forwarded-host'] ?? req.headers.host;
+        let ok = false;
+        try { ok = new URL(origin).host === host || origin === ctx.cfg.publicUrl; } catch { ok = false; }
+        if (!ok) throw new HttpError(403, 'Cross-site request refused.', 'csrf');
+      }
+      if (req.auth) {
+        const sent = req.headers['x-csrf-token'];
+        if (typeof sent !== 'string' || !safeEqual(sent, req.auth.csrf)) throw new HttpError(403, 'Your session token is missing or out of date. Reload the page.', 'csrf');
+      }
+    }
+  });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof ZodError) {
+      return reply.status(400).send({ error: err.issues.map(i => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '), code: 'invalid', issues: err.issues.map(i => ({ path: i.path.join('.'), message: i.message })) });
+    }
+    if (err instanceof HttpError) return reply.status(err.status).send({ error: err.message, code: err.code, details: err.details });
+    if (err instanceof CampaignError) return reply.status(409).send({ error: err.message, code: err.code });
+    if (err instanceof ProviderError) return reply.status(502).send({ error: err.message, code: err.kind });
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status && status < 500) return reply.status(status).send({ error: (err as Error).message, code: 'bad_request' });
+    req.log?.error({ err: { message: (err as Error).message, stack: (err as Error).stack } }, 'unhandled');
+    if (!opts.logger) console.error(err);
+    return reply.status(500).send({ error: 'Something went wrong on the server. The error was logged.', code: 'internal' });
+  });
+
+  registerAuthRoutes(app, ctx);
+  registerMiscRoutes(app, ctx);
+  registerProjectRoutes(app, ctx);
+  registerDiscoverRoutes(app, ctx);
+  registerSourceRoutes(app, ctx);
+  registerBuildRoutes(app, ctx);
+  registerCreateRoutes(app, ctx);
+  registerLaunchRoutes(app, ctx);
+  registerAssetRoutes(app, ctx);
+  registerIntegrationRoutes(app, ctx);
+  registerBillingRoutes(app, ctx);
+
+  const dist = resolve(findRoot(), 'web', 'dist');
+  if (existsSync(resolve(dist, 'index.html'))) {
+    const indexHtml = readFileSync(resolve(dist, 'index.html'), 'utf8');
+    await app.register(fstatic, { root: dist, wildcard: false, index: false, setHeaders: (res, p) => { if (p.includes('/assets/')) (res as unknown as { setHeader(k: string, v: string): void }).setHeader('cache-control', 'public, max-age=31536000, immutable'); } });
+    app.setNotFoundHandler((req, reply) => {
+      if (req.method !== 'GET' || req.url.startsWith('/api/')) return reply.status(404).send({ error: 'Not found', code: 'not_found' });
+      return reply.header('content-security-policy', CSP).type('text/html').send(indexHtml);
+    });
+    app.addHook('onSend', async (req, reply, payload) => {
+      if (!req.url.startsWith('/api/') && String(reply.getHeader('content-type') ?? '').includes('text/html')) reply.header('content-security-policy', CSP);
+      return payload;
+    });
+  } else {
+    app.setNotFoundHandler((req, reply) => reply.status(404).send({ error: 'Not found', code: 'not_found' }));
+  }
+  return app;
+}

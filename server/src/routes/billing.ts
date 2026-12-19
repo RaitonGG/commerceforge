@@ -1,0 +1,113 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { AppCtx } from '../context.js';
+import { now } from '../db/db.js';
+import { orgPlan, usage, applySubscription, subscription } from '../services/billing.js';
+import { verifyStripeSignature, createCheckout, createPortal } from '../providers/billing/stripe.js';
+import { requireRole } from '../http/auth.js';
+import { HttpError } from '../http/errors.js';
+import { audit } from '../services/audit.js';
+import { providerErrorToHttp } from '../services/connections.js';
+import { SELF_HOSTED_PLAN } from '../config.js';
+
+/** Stripe live keys are refused unless the operator turns live billing on explicitly. */
+export function stripeKeyAllowed(key: string | undefined) {
+  if (!key) return false;
+  if (key.startsWith('sk_live_') || key.startsWith('rk_live_')) return process.env.ALLOW_LIVE_BILLING === 'true';
+  return true;
+}
+
+export function handleStripeEvent(ctx: AppCtx, event: { id: string; type: string; data: { object: Record<string, unknown> } }) {
+  const fresh = ctx.db.tx(() => {
+    if (ctx.db.get('SELECT 1 FROM webhook_events WHERE provider = ? AND event_id = ?', 'stripe', event.id)) return false;
+    ctx.db.run('INSERT INTO webhook_events (provider, event_id, type, received_at) VALUES (?,?,?,?)', 'stripe', event.id, event.type, now());
+    return true;
+  });
+  if (!fresh) return { duplicate: true };
+  const o = event.data.object as Record<string, any>;
+  const orgId: string | undefined = o.metadata?.org_id ?? o.client_reference_id;
+  const planId: string | undefined = o.metadata?.plan_id;
+  if (!orgId || !ctx.db.get('SELECT 1 FROM orgs WHERE id = ?', orgId)) return { ignored: 'no org' };
+  if (event.type === 'checkout.session.completed' && planId) {
+    applySubscription(ctx, { orgId, planId, status: 'active', customer: o.customer ?? null, subscription: o.subscription ?? null });
+  } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.created') {
+    applySubscription(ctx, {
+      orgId, planId: planId ?? subscription(ctx, orgId)?.plan_id ?? 'starter', status: String(o.status),
+      customer: o.customer ?? null, subscription: o.id ?? null,
+      periodEnd: o.current_period_end ? new Date(Number(o.current_period_end) * 1000).toISOString() : (o.items?.data?.[0]?.current_period_end ? new Date(Number(o.items.data[0].current_period_end) * 1000).toISOString() : null),
+      cancelAtPeriodEnd: !!o.cancel_at_period_end,
+    });
+  } else if (event.type === 'customer.subscription.deleted') {
+    const cur = subscription(ctx, orgId);
+    // Data is never deleted on cancellation; the org simply has no active plan.
+    if (cur) applySubscription(ctx, { orgId, planId: cur.plan_id, status: 'canceled', cancelAtPeriodEnd: false });
+  }
+  audit(ctx, { orgId, action: `billing.${event.type}`, meta: { planId } });
+  return { ok: true };
+}
+
+export function registerBillingRoutes(app: FastifyInstance, ctx: AppCtx) {
+  const org = (req: { auth?: { orgId: string } }) => req.auth!.orgId;
+
+  app.get('/api/billing', async (req) => {
+    const o = org(req);
+    const plan = orgPlan(ctx, o);
+    const active = ctx.db.get<{ n: number }>(`SELECT COUNT(*) n FROM projects WHERE org_id = ? AND status = 'active' AND is_sample = 0`, o)!.n;
+    return {
+      mode: ctx.cfg.mode, plan, usage: usage(ctx, o), activeProjects: active,
+      plans: ctx.cfg.mode === 'hosted' ? ctx.cfg.plans : [], selfHosted: SELF_HOSTED_PLAN,
+      checkoutAvailable: ctx.cfg.mode === 'hosted' && stripeKeyAllowed(ctx.cfg.stripe.secretKey),
+      subscription: subscription(ctx, o),
+    };
+  });
+
+  app.post('/api/billing/checkout', async (req) => {
+    requireRole(req, ['owner']);
+    if (ctx.cfg.mode !== 'hosted') throw new HttpError(400, 'Self-hosted CommerceForge has no subscription.');
+    const key = ctx.cfg.stripe.secretKey;
+    if (!stripeKeyAllowed(key)) throw new HttpError(503, 'Billing is not configured on this server.');
+    const { planId } = z.object({ planId: z.string() }).parse(req.body);
+    const plan = ctx.cfg.plans.find(p => p.id === planId);
+    if (!plan?.stripePriceId) throw new HttpError(400, 'This plan has no Stripe price configured.');
+    try {
+      const s = await createCheckout({ credentials: null, fetch: ctx.fetch, now: ctx.now }, key!, {
+        priceId: plan.stripePriceId, orgId: org(req), planId, customerEmail: req.auth!.email,
+        successUrl: `${ctx.cfg.publicUrl}/billing?checkout=success`, cancelUrl: `${ctx.cfg.publicUrl}/billing?checkout=cancel`,
+        customer: subscription(ctx, org(req))?.customer_ref ?? null,
+      });
+      return { url: s.url };
+    } catch (e) { providerErrorToHttp(e); }
+  });
+
+  app.post('/api/billing/portal', async (req) => {
+    requireRole(req, ['owner']);
+    const sub = subscription(ctx, org(req));
+    if (!sub?.customer_ref || !stripeKeyAllowed(ctx.cfg.stripe.secretKey)) throw new HttpError(400, 'No billing account yet.');
+    try { return await createPortal({ credentials: null, fetch: ctx.fetch, now: ctx.now }, ctx.cfg.stripe.secretKey!, sub.customer_ref, `${ctx.cfg.publicUrl}/billing`); }
+    catch (e) { providerErrorToHttp(e); }
+  });
+
+  /** After a downgrade, the owner chooses which projects stay active. Nothing is deleted. */
+  app.post('/api/billing/active-projects', async (req) => {
+    requireRole(req, ['owner', 'admin']);
+    const { keep } = z.object({ keep: z.array(z.string()).max(1000) }).parse(req.body);
+    const plan = orgPlan(ctx, org(req)).plan;
+    if (plan.activeProjects !== null && keep.length > plan.activeProjects) throw new HttpError(402, `Your plan allows ${plan.activeProjects} active project${plan.activeProjects === 1 ? '' : 's'}.`);
+    ctx.db.tx(() => {
+      const all = ctx.db.all<{ id: string }>('SELECT id FROM projects WHERE org_id = ? AND is_sample = 0', org(req));
+      for (const p of all) ctx.db.run('UPDATE projects SET status = ?, updated_at = ? WHERE id = ?', keep.includes(p.id) ? 'active' : 'archived', now(), p.id);
+    });
+    return { ok: true };
+  });
+
+  // Webhook: raw body is required for the signature. Registered in app.ts with a raw-body parser scope.
+  app.post('/api/billing/webhook', { config: { rawBody: true } }, async (req) => {
+    const secret = ctx.cfg.stripe.webhookSecret;
+    if (!secret) throw new HttpError(503, 'Webhook secret not configured.');
+    const raw = (req as unknown as { rawBody?: string }).rawBody ?? '';
+    if (!verifyStripeSignature(raw, req.headers['stripe-signature'] as string | undefined, secret, Math.floor(Date.now() / 1000))) throw new HttpError(400, 'Invalid signature.');
+    let event: { id: string; type: string; data: { object: Record<string, unknown> } };
+    try { event = JSON.parse(raw); } catch { throw new HttpError(400, 'Invalid payload.'); }
+    return handleStripeEvent(ctx, event);
+  });
+}

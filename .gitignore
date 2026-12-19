@@ -1,0 +1,9 @@
+node_modules
+dist
+server/dist
+web/dist
+data/
+*.sqlite3
+.env
+.100x/
+coverage

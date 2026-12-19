@@ -1,0 +1,130 @@
+import { classifyHttp, ProviderError, type AiProvider, type ProviderInfo, type ProviderContext, type AiRequest } from '../types.js';
+
+/**
+ * AI providers. Each is a thin HTTP adapter over the provider's official API,
+ * authenticated with the user's own API key. Consumer subscriptions are not a
+ * supported authorization method.
+ */
+
+const base = (p: Partial<ProviderInfo> & Pick<ProviderInfo, 'id' | 'name' | 'summary' | 'docsUrl' | 'credentials' | 'costs'>): ProviderInfo => ({
+  category: 'ai', status: 'implemented_unverified',
+  capabilities: ['Structured JSON output', 'Store copy', 'Creative scripts', 'Reference analysis', 'Product matching assist'],
+  unsupported: ['Image generation', 'Video generation'], approvals: [], limitations: [], lastVerified: null, ...p,
+});
+
+async function postJson(ctx: ProviderContext, provider: string, url: string, headers: Record<string, string>, body: unknown, timeoutMs = 90_000) {
+  let res;
+  try {
+    res = await ctx.fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), timeoutMs });
+  } catch (e) {
+    const msg = (e as Error).message;
+    throw new ProviderError(/abort/i.test(msg) ? 'timeout' : 'network', `${provider}: ${/abort/i.test(msg) ? 'request timed out' : msg}`, provider, true);
+  }
+  if (res.status < 200 || res.status >= 300) throw classifyHttp(provider, res.status, res.text);
+  try { return JSON.parse(res.text); } catch { throw new ProviderError('provider_error', `${provider} returned invalid JSON.`, provider, true); }
+}
+
+function need(ctx: ProviderContext, provider: string, key: string): string {
+  const v = ctx.credentials?.[key];
+  if (!v) throw new ProviderError('missing_credentials', `${provider} needs ${key}. Add it under Integrations.`, provider);
+  return v;
+}
+
+/** Current API version per docs/PROVIDER_RESEARCH.md (2026-12). */
+export const ANTHROPIC_VERSION = '2026-10-21';
+
+export const anthropic: AiProvider = {
+  info: base({ id: 'anthropic', name: 'Anthropic Claude', summary: 'Claude models via the Anthropic Messages API.', docsUrl: 'https://docs.anthropic.com/en/api/messages', credentials: [{ key: 'apiKey', label: 'API key', secret: true, placeholder: 'sk-ant-…' }, { key: 'model', label: 'Default model', secret: false, optional: true, placeholder: 'claude-sonnet-5-5' }], costs: 'Billed by Anthropic per token on your API account.' }),
+  defaultModel: 'claude-sonnet-5-5',
+  async complete(ctx, model, req) {
+    const key = need(ctx, 'Anthropic', 'apiKey');
+    const tool = { name: req.schemaName, description: 'Return the result in this exact structure.', input_schema: req.jsonSchema };
+    const data = await postJson(ctx, 'Anthropic', 'https://api.anthropic.com/v1/messages', { authorization: `Bearer ${key}`, 'anthropic-version': ANTHROPIC_VERSION }, {
+      // anthropic-version 2026-10-21 rejects temperature/top_p/top_k, so none are sent.
+      model, max_tokens: req.maxTokens ?? 4096, system: req.system,
+      messages: [{ role: 'user', content: req.prompt }], tools: [tool], tool_choice: { type: 'tool', name: req.schemaName },
+    });
+    const block = (data.content ?? []).find((b: { type: string }) => b.type === 'tool_use');
+    if (!block) throw new ProviderError('provider_error', 'Anthropic returned no structured output.', 'anthropic', true);
+    return { text: JSON.stringify(block.input), inputTokens: data.usage?.input_tokens ?? null, outputTokens: data.usage?.output_tokens ?? null, model: data.model ?? model };
+  },
+  async test(ctx) {
+    const key = need(ctx, 'Anthropic', 'apiKey');
+    const r = await ctx.fetch('https://api.anthropic.com/v1/models?limit=1', { headers: { authorization: `Bearer ${key}`, 'anthropic-version': ANTHROPIC_VERSION } });
+    if (r.status !== 200) throw classifyHttp('Anthropic', r.status, r.text);
+    return { ok: true, message: 'Anthropic API key accepted.' };
+  },
+};
+
+function openAiLike(id: string, name: string, defaultBase: string, docsUrl: string, defaultModel: string, opts: { keyOptional?: boolean; summary: string; costs: string }): AiProvider {
+  return {
+    info: base({
+      id, name, summary: opts.summary, docsUrl, costs: opts.costs,
+      credentials: [
+        { key: 'apiKey', label: 'API key', secret: true, optional: opts.keyOptional },
+        { key: 'baseUrl', label: 'Base URL', secret: false, optional: id === 'openai', placeholder: defaultBase },
+        { key: 'model', label: 'Default model', secret: false, optional: true, placeholder: defaultModel },
+      ],
+      limitations: id === 'ollama' ? ['Runs on your own hardware; quality depends on the local model.', 'Structured output depends on model support for JSON mode.'] : [],
+    }),
+    defaultModel,
+    async complete(ctx, model, req: AiRequest) {
+      const key = opts.keyOptional ? ctx.credentials?.apiKey : need(ctx, name, 'apiKey');
+      const url = (ctx.credentials?.baseUrl || defaultBase).replace(/\/$/, '') + '/chat/completions';
+      const data = await postJson(ctx, name, url, key ? { authorization: `Bearer ${key}` } : {}, {
+        model,
+        messages: [{ role: 'system', content: req.system }, { role: 'user', content: req.prompt }],
+        temperature: req.temperature ?? 0.7,
+        max_completion_tokens: req.maxTokens ?? 4096,
+        response_format: { type: 'json_schema', json_schema: { name: req.schemaName, schema: req.jsonSchema, strict: false } },
+      });
+      const text = data.choices?.[0]?.message?.content;
+      if (typeof text !== 'string') throw new ProviderError('provider_error', `${name} returned no content.`, id, true);
+      return { text, inputTokens: data.usage?.prompt_tokens ?? null, outputTokens: data.usage?.completion_tokens ?? null, model: data.model ?? model };
+    },
+    async test(ctx) {
+      const key = opts.keyOptional ? ctx.credentials?.apiKey : need(ctx, name, 'apiKey');
+      const url = (ctx.credentials?.baseUrl || defaultBase).replace(/\/$/, '') + '/models';
+      const r = await ctx.fetch(url, { headers: key ? { authorization: `Bearer ${key}` } : {} });
+      if (r.status !== 200) throw classifyHttp(name, r.status, r.text);
+      return { ok: true, message: `${name} reachable.` };
+    },
+  };
+}
+
+export const openai = openAiLike('openai', 'OpenAI', 'https://api.openai.com/v1', 'https://platform.openai.com/docs/api-reference/chat', 'gpt-5-mini', { summary: 'OpenAI models via Chat Completions with JSON schema output.', costs: 'Billed by OpenAI per token on your API account.' });
+export const openaiCompatible = openAiLike('openai_compatible', 'OpenAI-compatible endpoint', 'https://example-endpoint/v1', 'https://platform.openai.com/docs/api-reference/chat', 'your-model', { keyOptional: true, summary: 'Any service exposing an OpenAI-compatible /chat/completions API (OpenRouter, Together, vLLM…).', costs: 'Set by the endpoint you use.' });
+export const ollama = openAiLike('ollama', 'Ollama (local)', 'http://localhost:11434/v1', 'https://github.com/ollama/ollama/blob/main/docs/openai.md', 'llama3.1', { keyOptional: true, summary: 'Local models through Ollama’s OpenAI-compatible API.', costs: 'Free to call; runs on your hardware.' });
+
+export const gemini: AiProvider = {
+  info: base({ id: 'gemini', name: 'Google Gemini', summary: 'Gemini models via the Gemini API generateContent endpoint.', docsUrl: 'https://ai.google.dev/api/generate-content', credentials: [{ key: 'apiKey', label: 'API key', secret: true }, { key: 'model', label: 'Default model', secret: false, optional: true, placeholder: 'gemini-2.5-flash' }], costs: 'Billed by Google per token; free tier limits apply.' }),
+  defaultModel: 'gemini-2.5-flash',
+  async complete(ctx, model, req) {
+    const key = need(ctx, 'Gemini', 'apiKey');
+    const data = await postJson(ctx, 'Gemini', `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'x-goog-api-key': key }, {
+      systemInstruction: { parts: [{ text: req.system }] },
+      contents: [{ role: 'user', parts: [{ text: req.prompt }] }],
+      generationConfig: { temperature: req.temperature ?? 0.7, maxOutputTokens: req.maxTokens ?? 4096, responseMimeType: 'application/json', responseJsonSchema: req.jsonSchema },
+    });
+    const text = data.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('');
+    if (!text) throw new ProviderError('provider_error', 'Gemini returned no content.', 'gemini', true);
+    return { text, inputTokens: data.usageMetadata?.promptTokenCount ?? null, outputTokens: data.usageMetadata?.candidatesTokenCount ?? null, model };
+  },
+  async test(ctx) {
+    const key = need(ctx, 'Gemini', 'apiKey');
+    const r = await ctx.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': key } });
+    if (r.status !== 200) throw classifyHttp('Gemini', r.status, r.text);
+    return { ok: true, message: 'Gemini API key accepted.' };
+  },
+};
+
+export const AI_PROVIDERS: AiProvider[] = [anthropic, openai, gemini, openaiCompatible, ollama];
+export const aiProvider = (id: string) => AI_PROVIDERS.find(p => p.info.id === id);
+
+/** Indicative list prices per million tokens in USD, for cost estimates only. Edit as prices change. */
+export const PRICE_PER_MTOK: Record<string, { input: number; output: number }> = {
+  'claude-sonnet-5-5': { input: 3, output: 15 },
+  'claude-haiku-5-5': { input: 1, output: 5 },
+  'gpt-5-mini': { input: 0.25, output: 2 },
+  'gemini-2.5-flash': { input: 0.3, output: 2.5 },
+};

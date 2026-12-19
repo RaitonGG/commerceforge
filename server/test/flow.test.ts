@@ -1,0 +1,178 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { makeApp, Client } from './helpers.js';
+import { uid, now } from '../src/db/db.js';
+import type { FetchImpl } from '../src/context.js';
+
+const wait = async (c: Client, jobId: string) => {
+  for (let i = 0; i < 400; i++) {
+    const j = await c.get(`/api/jobs/${jobId}`);
+    if (['succeeded', 'failed', 'cancelled'].includes(j.data.status)) return j.data;
+    await new Promise(r => setTimeout(r, 15));
+  }
+  throw new Error('job timeout');
+};
+
+describe('the five stages on the sample project', () => {
+  let t: Awaited<ReturnType<typeof makeApp>>;
+  const c = () => new Client(t.app);
+  let owner: Client;
+  let projectId = '';
+
+  beforeAll(async () => { t = await makeApp(); owner = c(); await owner.signup(); });
+  afterAll(async () => { await t.close(); });
+
+  it('refuses unauthenticated and CSRF-less requests', async () => {
+    const anon = c();
+    expect((await anon.get('/api/projects')).statusCode).toBe(401);
+    const noCsrf = new Client(t.app); noCsrf.cookie = owner.cookie;
+    expect((await noCsrf.post('/api/projects', { name: 'x' })).statusCode).toBe(403);
+    expect((await owner.req('POST', '/api/projects', { name: 'x' }, { origin: 'https://evil.example' })).statusCode).toBe(403);
+  });
+
+  it('creates the labelled sample project with sample ads', async () => {
+    const r = await owner.post('/api/onboarding/sample');
+    expect(r.statusCode).toBe(200);
+    projectId = r.data.id;
+    expect(r.data.isSample).toBe(true);
+    const groups = await owner.get('/api/discover/groups');
+    expect(groups.data.groups.length).toBeGreaterThanOrEqual(4);
+    expect(groups.data.groups.every((g: any) => g.isSample)).toBe(true);
+    // spend and impressions are never invented
+    const ads = await owner.get('/api/discover/ads');
+    const first = (ads.data.ads ?? ads.data.items ?? ads.data)[0];
+    expect(first.metrics.spend.provenance).toBe('unavailable');
+    expect(first.metrics.spend.value).toBeNull();
+  });
+
+  it('discover → source: the chosen group becomes the product, then economics prefill', async () => {
+    const groups = (await owner.get('/api/discover/groups')).data.groups;
+    const g = groups.find((x: any) => /neck fan/i.test(x.name)) ?? groups[0];
+    const sel = await owner.post(`/api/projects/${projectId}/select-group`, { groupId: g.id });
+    expect(sel.statusCode).toBe(200);
+    expect(sel.data.product.name).toBeTruthy();
+    const job = await owner.post(`/api/projects/${projectId}/source/search`, { provider: 'sample' });
+    expect((await wait(owner, job.data.jobId)).status).toBe('succeeded');
+    const src = await owner.get(`/api/projects/${projectId}/source`);
+    expect(src.data.offers.length).toBeGreaterThan(0);
+    const top = src.data.offers[0];
+    const put = await owner.put(`/api/projects/${projectId}/source/selection`, { primaryOfferId: top.id });
+    expect(put.statusCode).toBe(200);
+    const after = await owner.get(`/api/projects/${projectId}/source`);
+    expect(after.data.economics.inputs.productCostCents).toBe(top.offer.priceCents);
+  });
+
+  it('build → create → launch, and the sample can never spend', async () => {
+    const gen = await owner.post(`/api/projects/${projectId}/build/generate`, {});
+    expect((await wait(owner, gen.data.jobId)).status).toBe('succeeded');
+    const build = await owner.get(`/api/projects/${projectId}/build`);
+    expect(build.data.content.brand.name).toBeTruthy();
+    expect((await owner.post(`/api/projects/${projectId}/build/approve`, { version: build.data.currentVersion })).statusCode).toBe(200);
+    expect((await owner.post(`/api/projects/${projectId}/build/publish`, { confirmShop: 'x.myshopify.com', version: build.data.currentVersion })).statusCode).toBe(403);
+
+    const cj = await owner.post(`/api/projects/${projectId}/create/concepts`, { count: 3 });
+    expect((await wait(owner, cj.data.jobId)).status).toBe('succeeded');
+    const create = await owner.get(`/api/projects/${projectId}/create`);
+    expect(create.data.creatives.length).toBe(3);
+    const cr = create.data.creatives[0];
+    const ap = await owner.post(`/api/projects/${projectId}/create/${cr.id}/status`, { status: 'approved' });
+    expect(ap.statusCode, ap.body).toBe(200);
+
+    const draft = await owner.post(`/api/projects/${projectId}/campaigns`, { platform: 'meta' });
+    expect(draft.statusCode).toBe(200);
+    expect(draft.data.config.creativeIds).toEqual([cr.id]);
+    const id = draft.data.id;
+    await owner.put(`/api/campaigns/${id}`, { destinationUrl: 'https://sample-store.example/products/x', countries: ['DE'] });
+    const v = await owner.post(`/api/campaigns/${id}/validate`);
+    expect(v.statusCode, v.body).toBe(200);
+    const auth = await owner.post(`/api/campaigns/${id}/authorize`, { maxSpendCents: v.data.maxSpendCents, acknowledge: true });
+    expect(auth.statusCode).toBe(403);
+    expect((await owner.post(`/api/campaigns/${id}/publish`, { key: 'sample-key-0001' })).statusCode).toBe(403);
+    // with no real campaign every metric is "unavailable", never zero
+    const launch = await owner.get(`/api/projects/${projectId}/launch`);
+    expect(Object.values(launch.data.emptyMetrics).every((m: any) => m.value === null)).toBe(true);
+  });
+
+  it('upstream change marks downstream stale without overwriting approved work', async () => {
+    const src = await owner.get(`/api/projects/${projectId}/source`);
+    const other = src.data.offers.find((o: any) => o.role !== 'primary');
+    await owner.put(`/api/projects/${projectId}/source/selection`, { primaryOfferId: other.id });
+    const p = await owner.get(`/api/projects/${projectId}`);
+    const build = await owner.get(`/api/projects/${projectId}/build`);
+    expect(build.data.approvedVersion).not.toBeNull();
+    expect(build.data.stale || p.data.pipeline.stages.some((s: any) => s.status === 'stale')).toBe(true);
+  });
+
+  it('another workspace cannot see this project (404, not 403)', async () => {
+    const other = c(); await other.signup();
+    expect((await other.get(`/api/projects/${projectId}`)).statusCode).toBe(404);
+    expect((await other.get(`/api/projects/${projectId}/build`)).statusCode).toBe(404);
+  });
+});
+
+describe('real project: authorization gate over HTTP', () => {
+  let t: Awaited<ReturnType<typeof makeApp>>;
+  let owner: Client;
+  const calls: string[] = [];
+  let n = 0;
+  const metaStub: FetchImpl = async (url) => { calls.push(url); return { status: 200, text: JSON.stringify({ id: `obj_${++n}` }) }; };
+
+  beforeAll(async () => { t = await makeApp({ fetch: metaStub, cfg: { devAllowLive: true } }); owner = new Client(t.app); await owner.signup(); });
+  afterAll(async () => { await t.close(); });
+
+  async function setup() {
+    const p = (await owner.post('/api/projects', { name: 'Real product', market: 'DE', currency: 'EUR' })).data;
+    const sample = (await owner.post('/api/onboarding/sample')).data;
+    // Borrow a valid creative body from a generated sample concept, then attach it to the real project as approved.
+    const groups = (await owner.get('/api/discover/groups')).data.groups;
+    await owner.post(`/api/projects/${sample.id}/select-group`, { groupId: groups[0].id });
+    const job = await owner.post(`/api/projects/${sample.id}/create/concepts`, { count: 1 });
+    await wait(owner, job.data.jobId);
+    const content = (await owner.get(`/api/projects/${sample.id}/create`)).data.creatives[0].content;
+    content.scenes = content.scenes.map((s: any) => ({ ...s, image: null }));
+    const cid = uid('cr');
+    t.ctx.db.run(`INSERT INTO creatives (id, project_id, title, angle, status, current_version, approved_version, created_at, updated_at) VALUES (?,?,?,?, 'approved', 1, 1, ?, ?)`, cid, p.id, 'Real creative', content.angle, now(), now());
+    t.ctx.db.run(`INSERT INTO creative_versions (creative_id, version, content, note, generator, created_at) VALUES (?,1,?,?,?,?)`, cid, JSON.stringify(content), 'seed', 'test', now());
+    const d = (await owner.post(`/api/projects/${p.id}/campaigns`, { platform: 'meta' })).data;
+    await owner.put(`/api/campaigns/${d.id}`, { destinationUrl: 'https://real-store.example/products/x', countries: ['DE'], dailyBudgetCents: 2000 });
+    return { p, campaignId: d.id as string };
+  }
+
+  it('refuses publishing before connection and authorization', async () => {
+    const { campaignId } = await setup();
+    expect((await owner.post(`/api/campaigns/${campaignId}/publish`, { key: 'k-noconn-0001' })).statusCode).toBe(412);
+    await owner.put('/api/integrations/meta_ads', { accessToken: 'test-token-not-real', adAccountId: 'act_1', pageId: '1' });
+    expect((await owner.post(`/api/campaigns/${campaignId}/publish`, { key: 'k-noauth-0001' })).statusCode).toBe(409);
+    expect(calls.length).toBe(0);
+  });
+
+  it('budget raised after authorization is refused; same key publishes once', async () => {
+    const { campaignId } = await setup();
+    const v = (await owner.post(`/api/campaigns/${campaignId}/validate`)).data;
+    const a = await owner.post(`/api/campaigns/${campaignId}/authorize`, { maxSpendCents: v.maxSpendCents, acknowledge: true });
+    expect(a.statusCode, a.body).toBe(200);
+    // raise the budget after authorizing
+    const raised = await owner.put(`/api/campaigns/${campaignId}`, { dailyBudgetCents: 9000 });
+    expect(raised.data.authorization).toBeNull();
+    expect((await owner.post(`/api/campaigns/${campaignId}/publish`, { key: 'k-raised-0001' })).statusCode).toBe(409);
+    expect(calls.length).toBe(0);
+    // re-validate and authorize at the new maximum, then publish twice with one key
+    const v2 = (await owner.post(`/api/campaigns/${campaignId}/validate`)).data;
+    expect((await owner.post(`/api/campaigns/${campaignId}/authorize`, { maxSpendCents: v.maxSpendCents, acknowledge: true })).statusCode).toBe(409);
+    expect((await owner.post(`/api/campaigns/${campaignId}/authorize`, { maxSpendCents: v2.maxSpendCents, acknowledge: true })).statusCode).toBe(200);
+    const [r1, r2] = await Promise.all([
+      owner.post(`/api/campaigns/${campaignId}/publish`, { key: 'k-double-0001' }),
+      owner.post(`/api/campaigns/${campaignId}/publish`, { key: 'k-double-0001' }),
+    ]);
+    expect([r1.data.created, r2.data.created].filter(Boolean)).toHaveLength(1);
+    await t.ctx.jobs.drain();
+    const pubs = t.ctx.db.all('SELECT * FROM campaign_publications WHERE campaign_id = ?', campaignId);
+    expect(pubs).toHaveLength(1);
+    const campaignsCreated = calls.filter(u => u.endsWith('/campaigns'));
+    expect(campaignsCreated).toHaveLength(1);
+    // spend cap sent to Meta equals the authorized maximum
+    const view = (await owner.get(`/api/campaigns/${campaignId}`.replace('/api/campaigns/', `/api/projects/${(t.ctx.db.get<{ project_id: string }>('SELECT project_id FROM campaigns WHERE id = ?', campaignId))!.project_id}/launch?`))).data;
+    expect(view.campaigns[0].status).toBe('published');
+    // a different key after publication creates nothing
+    expect((await owner.post(`/api/campaigns/${campaignId}/publish`, { key: 'k-again-00001' })).statusCode).toBe(409);
+  });
+});

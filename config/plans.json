@@ -1,0 +1,44 @@
+{
+  "_comment": "Hosted plans. Edit freely; nothing in the code hardcodes these values. activeProjects null = unlimited. Credits are per calendar month. stripePriceId comes from your Stripe dashboard (test mode first).",
+  "plans": [
+    {
+      "id": "starter",
+      "name": "Starter",
+      "priceCents": 2000,
+      "currency": "USD",
+      "interval": "month",
+      "activeProjects": 1,
+      "monthlyAiCredits": 300,
+      "monthlyMediaRenders": 20,
+      "jobConcurrency": 1,
+      "features": ["1 active product", "All five stages", "Managed hosting", "Standard usage limits"],
+      "blurb": "Entry-level hosted subscription."
+    },
+    {
+      "id": "growth",
+      "name": "Growth",
+      "priceCents": 4900,
+      "currency": "USD",
+      "interval": "month",
+      "activeProjects": 5,
+      "monthlyAiCredits": 1200,
+      "monthlyMediaRenders": 100,
+      "jobConcurrency": 3,
+      "features": ["5 active products", "All five stages", "Higher usage limits", "Concurrent processing"],
+      "blurb": "Designed for established sellers."
+    },
+    {
+      "id": "scale",
+      "name": "Scale",
+      "priceCents": 9900,
+      "currency": "USD",
+      "interval": "month",
+      "activeProjects": 15,
+      "monthlyAiCredits": 4000,
+      "monthlyMediaRenders": 400,
+      "jobConcurrency": 6,
+      "features": ["15 active products", "All five stages", "Higher processing capacity", "Advanced reporting"],
+      "blurb": "Designed for larger sellers and agencies."
+    }
+  ]
+}

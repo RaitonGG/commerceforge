@@ -1,0 +1,51 @@
+import { hmacHex, safeEqual } from '../../security.js';
+import type { ProviderContext } from '../types.js';
+import { classifyHttp } from '../types.js';
+
+/**
+ * Stripe billing for the hosted edition only. Facts in docs/PROVIDER_RESEARCH.md §8.
+ * Use test-mode keys (sk_test_…) during development; the server refuses a
+ * live key unless ALLOW_LIVE_BILLING=true is set by the operator.
+ */
+
+export function verifyStripeSignature(rawBody: string, header: string | undefined, secret: string, nowS: number, toleranceS = 300): boolean {
+  if (!header || !secret) return false;
+  const parts = header.split(',').map(p => p.trim().split('='));
+  const t = parts.find(([k]) => k === 't')?.[1];
+  const sigs = parts.filter(([k]) => k === 'v1').map(([, v]) => v);
+  if (!t || !/^\d+$/.test(t) || !sigs.length) return false;
+  if (Math.abs(nowS - Number(t)) > toleranceS) return false;
+  const expected = hmacHex(secret, `${t}.${rawBody}`);
+  return sigs.some(s => safeEqual(s, expected));
+}
+
+export function signStripePayload(rawBody: string, secret: string, t: number): string {
+  return `t=${t},v1=${hmacHex(secret, `${t}.${rawBody}`)}`;
+}
+
+async function stripePost(ctx: ProviderContext, secretKey: string, path: string, params: Record<string, string>) {
+  const res = await ctx.fetch(`https://api.stripe.com/v1/${path}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${secretKey}`, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(params).toString(),
+  });
+  if (res.status !== 200) throw classifyHttp('Stripe', res.status, res.text);
+  return JSON.parse(res.text);
+}
+
+export async function createCheckout(ctx: ProviderContext, secretKey: string, o: { priceId: string; orgId: string; planId: string; customerEmail: string; successUrl: string; cancelUrl: string; customer?: string | null }) {
+  const params: Record<string, string> = {
+    mode: 'subscription', 'line_items[0][price]': o.priceId, 'line_items[0][quantity]': '1',
+    success_url: o.successUrl, cancel_url: o.cancelUrl, client_reference_id: o.orgId,
+    'metadata[org_id]': o.orgId, 'metadata[plan_id]': o.planId,
+    'subscription_data[metadata][org_id]': o.orgId, 'subscription_data[metadata][plan_id]': o.planId,
+  };
+  if (o.customer) params.customer = o.customer; else params.customer_email = o.customerEmail;
+  const s = await stripePost(ctx, secretKey, 'checkout/sessions', params);
+  return { id: s.id as string, url: s.url as string };
+}
+
+export async function createPortal(ctx: ProviderContext, secretKey: string, customer: string, returnUrl: string) {
+  const s = await stripePost(ctx, secretKey, 'billing_portal/sessions', { customer, return_url: returnUrl });
+  return { url: s.url as string };
+}

@@ -1,0 +1,204 @@
+import type { ProviderContext, ProviderInfo } from '../types.js';
+import { classifyHttp, ProviderError } from '../types.js';
+import type { CampaignConfig } from '../../core/campaign.js';
+import { provider as providerMetric, derived, unavailable, type Metric } from '../../core/metrics.js';
+
+/**
+ * Campaign publishing adapters. Called ONLY by the publish job, after the
+ * campaign state machine accepted an authorization that matches the exact
+ * configuration. Everything is created PAUSED except the final activation,
+ * and the provider-side spend cap equals the authorized maximum.
+ */
+
+export interface PublishResult { externalIds: Record<string, string>; }
+export interface CampaignAdapter {
+  info: ProviderInfo;
+  publish(ctx: ProviderContext, c: CampaignConfig, opts: { maxSpendCents: number; creatives: { id: string; videoUrl: string | null; imageUrl: string | null }[]; idempotencyKey: string }): Promise<PublishResult>;
+  setStatus(ctx: ProviderContext, ids: Record<string, string>, status: 'active' | 'paused'): Promise<void>;
+  setDailyBudget(ctx: ProviderContext, ids: Record<string, string>, dailyBudgetCents: number, maxSpendCents: number): Promise<void>;
+  metrics(ctx: ProviderContext, ids: Record<string, string>): Promise<Record<string, Metric>>;
+  test(ctx: ProviderContext): Promise<{ ok: boolean; message: string }>;
+}
+
+// ---- Meta Marketing API (docs/PROVIDER_RESEARCH.md §6) ------------------------------
+
+async function metaCall(ctx: ProviderContext, method: 'GET' | 'POST', path: string, params: Record<string, string>) {
+  const token = ctx.credentials?.accessToken;
+  if (!token) throw new ProviderError('missing_credentials', 'Connect a Meta ad account first.', 'meta_ads');
+  const version = ctx.credentials?.apiVersion || 'v27.0';
+  const body = new URLSearchParams({ ...params, access_token: token });
+  const url = `https://graph.facebook.com/${version}/${path}`;
+  const res = method === 'GET'
+    ? await ctx.fetch(`${url}?${body}`)
+    : await ctx.fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() });
+  if (res.status !== 200) throw classifyHttp('Meta Marketing API', res.status, res.text);
+  return JSON.parse(res.text);
+}
+
+const isoStart = (d: string) => `${d}T00:00:00+0000`;
+const isoEnd = (d: string) => `${d}T23:59:59+0000`;
+
+export const metaAds: CampaignAdapter = {
+  info: {
+    id: 'meta_ads', name: 'Meta Ads', category: 'campaigns', status: 'implemented_unverified',
+    summary: 'Creates campaigns, ad sets and ads in your Meta ad account through the Marketing API.',
+    capabilities: ['Campaign with spend cap', 'Ad set with daily budget, schedule, countries and ages', 'Ad from an existing creative', 'Pause and resume', 'Budget change', 'Insights: spend, impressions, clicks, CTR, CPC, purchases, ROAS'],
+    unsupported: ['Special ad categories (housing, credit, employment, politics)', 'Detailed interest targeting', 'Uploading video files (use a creative ID or host the file)'],
+    credentials: [
+      { key: 'accessToken', label: 'System user or user access token', secret: true, help: 'Needs ads_management permission.' },
+      { key: 'adAccountId', label: 'Ad account ID', secret: false, placeholder: 'act_1234567890' },
+      { key: 'pageId', label: 'Facebook Page ID', secret: false },
+      { key: 'pixelId', label: 'Pixel ID', secret: false, optional: true },
+      { key: 'apiVersion', label: 'Graph API version', secret: false, optional: true, placeholder: 'v27.0' },
+    ],
+    approvals: ['Meta app with ads_management (Advanced Access needs App Review for accounts you do not own)', 'An ad account with a payment method you control'],
+    limitations: ['Created objects start PAUSED; CommerceForge activates them only after your authorization.', 'The campaign spend cap is set to your authorized maximum.'],
+    costs: 'You pay Meta for ad delivery. CommerceForge never charges ad spend.',
+    docsUrl: 'https://developers.facebook.com/docs/marketing-api/reference/ad-account/campaigns/',
+    lastVerified: null,
+  },
+  async publish(ctx, c, opts) {
+    const acct = ctx.credentials?.adAccountId;
+    const pageId = ctx.credentials?.pageId;
+    if (!acct || !pageId) throw new ProviderError('missing_credentials', 'Add the ad account ID and Page ID for Meta.', 'meta_ads');
+    const campaign = await metaCall(ctx, 'POST', `${acct}/campaigns`, {
+      name: c.name, objective: c.objective, status: 'PAUSED', special_ad_categories: '[]',
+      spend_cap: String(opts.maxSpendCents), buying_type: 'AUCTION',
+    });
+    const optimization = c.objective === 'OUTCOME_SALES' && c.pixelId ? 'OFFSITE_CONVERSIONS' : c.objective === 'OUTCOME_AWARENESS' ? 'REACH' : 'LINK_CLICKS';
+    const adset = await metaCall(ctx, 'POST', `${acct}/adsets`, {
+      name: `${c.name} · ${c.countries.join(',')}`, campaign_id: campaign.id, status: 'PAUSED',
+      daily_budget: String(c.dailyBudgetCents), billing_event: 'IMPRESSIONS', optimization_goal: optimization, bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
+      start_time: isoStart(c.startDate), end_time: isoEnd(c.endDate),
+      targeting: JSON.stringify({ geo_locations: { countries: c.countries }, age_min: c.ageMin, age_max: c.ageMax, ...(c.placements === 'feeds' ? { publisher_platforms: ['facebook', 'instagram'], facebook_positions: ['feed'], instagram_positions: ['stream'] } : c.placements === 'stories_reels' ? { publisher_platforms: ['facebook', 'instagram'], facebook_positions: ['story', 'facebook_reels'], instagram_positions: ['story', 'reels'] } : {}) }),
+      ...(optimization === 'OFFSITE_CONVERSIONS' ? { promoted_object: JSON.stringify({ pixel_id: c.pixelId, custom_event_type: 'PURCHASE' }) } : {}),
+    });
+    const ids: Record<string, string> = { campaign: campaign.id, adset: adset.id };
+    let n = 0;
+    for (const cr of opts.creatives) {
+      const linkData = { link: c.destinationUrl, message: c.primaryText, name: c.headline, call_to_action: { type: 'SHOP_NOW', value: { link: c.destinationUrl } }, ...(cr.imageUrl ? { picture: cr.imageUrl } : {}) };
+      const creative = await metaCall(ctx, 'POST', `${acct}/adcreatives`, { name: `${c.name} creative ${++n}`, object_story_spec: JSON.stringify({ page_id: pageId, link_data: linkData }) });
+      const ad = await metaCall(ctx, 'POST', `${acct}/ads`, { name: `${c.name} ad ${n}`, adset_id: adset.id, creative: JSON.stringify({ creative_id: creative.id }), status: 'PAUSED' });
+      ids[`ad_${n}`] = ad.id;
+    }
+    // Activation is the last step, only after every object exists with the authorized caps.
+    await metaCall(ctx, 'POST', adset.id, { status: 'ACTIVE' });
+    await metaCall(ctx, 'POST', campaign.id, { status: 'ACTIVE' });
+    for (const [k, id] of Object.entries(ids)) if (k.startsWith('ad_')) await metaCall(ctx, 'POST', id, { status: 'ACTIVE' });
+    return { externalIds: ids };
+  },
+  async setStatus(ctx, ids, status) {
+    await metaCall(ctx, 'POST', ids.campaign, { status: status === 'active' ? 'ACTIVE' : 'PAUSED' });
+  },
+  async setDailyBudget(ctx, ids, daily, max) {
+    await metaCall(ctx, 'POST', ids.campaign, { spend_cap: String(max) });
+    await metaCall(ctx, 'POST', ids.adset, { daily_budget: String(daily) });
+  },
+  async metrics(ctx, ids): Promise<Record<string, Metric>> {
+    const r = await metaCall(ctx, 'GET', `${ids.campaign}/insights`, { date_preset: 'maximum', fields: 'spend,impressions,clicks,ctr,cpc,actions,purchase_roas', action_attribution_windows: '["7d_click","1d_view"]' });
+    const row = r.data?.[0];
+    const at = new Date().toISOString();
+    const src = 'Meta Insights (7-day click, 1-day view)';
+    if (!row) return { spend: unavailable('No delivery yet'), impressions: unavailable('No delivery yet'), clicks: unavailable('No delivery yet') };
+    const purchases = row.actions?.find((a: { action_type: string }) => a.action_type === 'purchase' || a.action_type === 'offsite_conversion.fb_pixel_purchase');
+    const roas = row.purchase_roas?.[0]?.value;
+    return {
+      spend: providerMetric(Math.round(Number(row.spend) * 100), src, at),
+      impressions: providerMetric(Number(row.impressions), src, at),
+      clicks: providerMetric(Number(row.clicks), src, at),
+      ctr: providerMetric(Number(row.ctr), src, at),
+      cpc: row.cpc !== undefined ? providerMetric(Math.round(Number(row.cpc) * 100), src, at) : unavailable(),
+      conversions: purchases ? providerMetric(Number(purchases.value), src, at) : unavailable('Purchases need a pixel and conversion events'),
+      cpa: purchases && Number(purchases.value) > 0 ? derived(Math.round(Number(row.spend) * 100 / Number(purchases.value)), 'spend ÷ purchases', at) : unavailable('No attributed purchases'),
+      roas: roas !== undefined ? providerMetric(Number(roas), src, at) : unavailable('ROAS needs purchase values from a pixel'),
+    };
+  },
+  async test(ctx) {
+    const acct = ctx.credentials?.adAccountId;
+    if (!acct) throw new ProviderError('missing_credentials', 'Add the ad account ID.', 'meta_ads');
+    const r = await metaCall(ctx, 'GET', acct, { fields: 'name,account_status,currency' });
+    return { ok: r.account_status === 1, message: `${r.name} (${r.currency}) — ${r.account_status === 1 ? 'active' : `status ${r.account_status}`}` };
+  },
+};
+
+// ---- TikTok Business API (docs/PROVIDER_RESEARCH.md §7; field names from the official SDK) ----
+
+async function ttCall(ctx: ProviderContext, method: 'GET' | 'POST', path: string, body: Record<string, unknown>) {
+  const token = ctx.credentials?.accessToken;
+  if (!token) throw new ProviderError('missing_credentials', 'Connect a TikTok ad account first.', 'tiktok_ads');
+  const base = 'https://business-api.tiktok.com/open_api/v1.3/';
+  const res = method === 'GET'
+    ? await ctx.fetch(`${base}${path}?${new URLSearchParams(Object.fromEntries(Object.entries(body).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)])))}`, { headers: { 'Access-Token': token } })
+    : await ctx.fetch(`${base}${path}`, { method: 'POST', headers: { 'Access-Token': token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (res.status !== 200) throw classifyHttp('TikTok Business API', res.status, res.text);
+  const b = JSON.parse(res.text);
+  if (b.code !== 0) throw new ProviderError(b.code === 40100 ? 'rate_limited' : 'provider_error', `TikTok: ${b.message}`, 'tiktok_ads', b.code === 40100);
+  return b.data;
+}
+
+export const tiktokAds: CampaignAdapter = {
+  info: {
+    id: 'tiktok_ads', name: 'TikTok Ads', category: 'campaigns', status: 'implemented_unverified',
+    summary: 'Creates campaigns and ad groups in your TikTok ad account through the Business API.',
+    capabilities: ['Campaign with lifetime budget cap', 'Ad group with daily budget, schedule and locations', 'Pause and resume', 'Reporting: spend, impressions, clicks, CTR, CPC, conversions'],
+    unsupported: ['Ad creation from uploaded video (needs a TikTok video ID; upload manually in Ads Manager)', 'Interest targeting'],
+    credentials: [
+      { key: 'accessToken', label: 'Access token', secret: true },
+      { key: 'advertiserId', label: 'Advertiser ID', secret: false },
+      { key: 'locationIds', label: 'Location IDs (JSON map country → TikTok location id)', secret: false, optional: true },
+    ],
+    approvals: ['TikTok for Business developer app approved for the Marketing API', 'An advertiser account with a payment method you control'],
+    limitations: ['Endpoint and field names come from TikTok’s official SDK; the docs portal could not be read. Run a test connection first.', 'Ads are created paused; video ads need a TikTok video ID.'],
+    costs: 'You pay TikTok for ad delivery.',
+    docsUrl: 'https://business-api.tiktok.com/portal/docs',
+    lastVerified: null,
+  },
+  async publish(ctx, c, opts) {
+    const adv = ctx.credentials?.advertiserId;
+    if (!adv) throw new ProviderError('missing_credentials', 'Add the TikTok advertiser ID.', 'tiktok_ads');
+    let locations: Record<string, string> = {};
+    try { locations = JSON.parse(ctx.credentials?.locationIds || '{}'); } catch { /* validated below */ }
+    const locIds = c.countries.map(cc => locations[cc]).filter(Boolean);
+    if (locIds.length !== c.countries.length) throw new ProviderError('bad_request', 'Add TikTok location IDs for every target country in the connection settings.', 'tiktok_ads');
+    const campaign = await ttCall(ctx, 'POST', 'campaign/create/', { advertiser_id: adv, campaign_name: c.name, objective_type: c.objective, budget_mode: 'BUDGET_MODE_TOTAL', budget: opts.maxSpendCents / 100, operation_status: 'DISABLE', request_id: opts.idempotencyKey.replace(/\D/g, '').slice(0, 18) || undefined });
+    const adgroup = await ttCall(ctx, 'POST', 'adgroup/create/', {
+      advertiser_id: adv, campaign_id: campaign.campaign_id, adgroup_name: `${c.name} · ${c.countries.join(',')}`,
+      budget_mode: 'BUDGET_MODE_DAY', budget: c.dailyBudgetCents / 100, schedule_type: 'SCHEDULE_START_END',
+      schedule_start_time: `${c.startDate} 00:00:00`, schedule_end_time: `${c.endDate} 23:59:59`,
+      optimization_goal: c.objective === 'WEB_CONVERSIONS' ? 'CONVERT' : c.objective === 'REACH' ? 'REACH' : 'CLICK',
+      billing_event: c.objective === 'REACH' ? 'CPM' : 'CPC', pacing: 'PACING_MODE_SMOOTH', placement_type: 'PLACEMENT_TYPE_AUTOMATIC',
+      location_ids: locIds, age_groups: ['AGE_18_24', 'AGE_25_34', 'AGE_35_44', 'AGE_45_54', 'AGE_55_100'], operation_status: 'DISABLE',
+    });
+    await ttCall(ctx, 'POST', 'campaign/status/update/', { advertiser_id: adv, campaign_ids: [campaign.campaign_id], operation_status: 'ENABLE' });
+    return { externalIds: { campaign: String(campaign.campaign_id), adgroup: String(adgroup.adgroup_id), note: 'Add the video ad in TikTok Ads Manager; the ad group is paused until you do.' } };
+  },
+  async setStatus(ctx, ids, status) {
+    await ttCall(ctx, 'POST', 'campaign/status/update/', { advertiser_id: ctx.credentials?.advertiserId, campaign_ids: [ids.campaign], operation_status: status === 'active' ? 'ENABLE' : 'DISABLE' });
+  },
+  async setDailyBudget(ctx, ids, daily, max) {
+    await ttCall(ctx, 'POST', 'campaign/update/', { advertiser_id: ctx.credentials?.advertiserId, campaign_id: ids.campaign, budget: max / 100 });
+    await ttCall(ctx, 'POST', 'adgroup/budget/update/', { advertiser_id: ctx.credentials?.advertiserId, budget: [{ adgroup_id: ids.adgroup, budget: daily / 100 }] });
+  },
+  async metrics(ctx, ids): Promise<Record<string, Metric>> {
+    const d = await ttCall(ctx, 'GET', 'report/integrated/get/', { advertiser_id: ctx.credentials?.advertiserId ?? '', report_type: 'BASIC', data_level: 'AUCTION_CAMPAIGN', dimensions: ['campaign_id'], metrics: ['spend', 'impressions', 'clicks', 'ctr', 'cpc', 'conversion'], query_lifetime: 'true', filtering: [{ field_name: 'campaign_ids', filter_type: 'IN', filter_value: JSON.stringify([ids.campaign]) }] });
+    const m = d.list?.[0]?.metrics;
+    const at = new Date().toISOString();
+    const src = 'TikTok reporting (lifetime)';
+    if (!m) return { spend: unavailable('No delivery yet') };
+    return {
+      spend: providerMetric(Math.round(Number(m.spend) * 100), src, at),
+      impressions: providerMetric(Number(m.impressions), src, at),
+      clicks: providerMetric(Number(m.clicks), src, at),
+      ctr: providerMetric(Number(m.ctr), src, at),
+      cpc: providerMetric(Math.round(Number(m.cpc) * 100), src, at),
+      conversions: m.conversion !== undefined ? providerMetric(Number(m.conversion), src, at) : unavailable('Conversions need the TikTok pixel'),
+      roas: unavailable('Not requested from TikTok reporting'),
+    };
+  },
+  async test(ctx) {
+    const d = await ttCall(ctx, 'GET', 'advertiser/info/', { advertiser_ids: [ctx.credentials?.advertiserId ?? ''] });
+    return { ok: true, message: `Connected to ${d.list?.[0]?.name ?? 'advertiser'}.` };
+  },
+};
+
+export const CAMPAIGN_ADAPTERS: Record<string, CampaignAdapter> = { meta: metaAds, tiktok: tiktokAds };

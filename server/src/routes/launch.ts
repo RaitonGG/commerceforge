@@ -1,0 +1,349 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { AppCtx } from '../context.js';
+import { now, json, uid } from '../db/db.js';
+import { getProject, campaignBasis, economicsInputs, type ProjectRow } from '../services/projects.js';
+import {
+  createCampaign, edit, markReady, authorize, revokeAuthorization, beginPublish, publishSucceeded, publishFailed,
+  pause, resume, changeLiveBudget, maxSpendCents, scheduledDays, validateConfig, invariantViolations,
+  CampaignError, OBJECTIVES, MIN_DAILY_CENTS, MAX_DAYS, type CampaignState, type CampaignConfig, type Platform,
+} from '../core/campaign.js';
+import { CAMPAIGN_ADAPTERS } from '../providers/campaigns/index.js';
+import { providerCtx, isConnected, providerErrorToHttp } from '../services/connections.js';
+import { activity, audit } from '../services/audit.js';
+import { HttpError } from '../http/errors.js';
+import { requireRole } from '../http/auth.js';
+import { PermanentJobError } from '../jobs/queue.js';
+import { computeEconomics } from '../core/economics.js';
+import { unavailable } from '../core/metrics.js';
+import { publicMediaUrl } from './assets.js';
+import type { CreativeContent } from '../generators/schemas.js';
+
+interface CampaignRow { id: string; org_id: string; project_id: string; platform: string; state: string; based_on: string | null; created_at: string; updated_at: string; }
+
+const CONNECTION: Record<Platform, string> = { meta: 'meta_ads', tiktok: 'tiktok_ads' };
+const LIVE = ['publishing', 'published', 'paused'];
+
+/** Live publishing is off in development and tests unless the operator turns it on explicitly. */
+export function liveAllowed(ctx: AppCtx) {
+  return ctx.cfg.devAllowLive || process.env.NODE_ENV === 'production';
+}
+
+function campaignError(e: unknown): never {
+  if (e instanceof CampaignError) {
+    const status = e.code === 'sample' || e.code === 'unauthorized' ? 403 : e.code === 'invalid' || e.code === 'key' ? 400 : 409;
+    throw new HttpError(status, e.message, e.code);
+  }
+  throw e;
+}
+
+function load(ctx: AppCtx, orgId: string, id: string) {
+  const row = ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ? AND org_id = ?', id, orgId);
+  if (!row) throw new HttpError(404, 'Campaign not found.');
+  return { row, state: json<CampaignState>(row.state, null as unknown as CampaignState) };
+}
+
+function save(ctx: AppCtx, id: string, s: CampaignState, basedOn?: string | null) {
+  const v = invariantViolations(s);
+  if (v.length) throw new Error(`Campaign invariant broken: ${v.join(', ')}`); // never persist a state that breaks the gate
+  if (basedOn !== undefined) ctx.db.run('UPDATE campaigns SET state = ?, based_on = ?, updated_at = ? WHERE id = ?', JSON.stringify(s), basedOn, now(), id);
+  else ctx.db.run('UPDATE campaigns SET state = ?, updated_at = ? WHERE id = ?', JSON.stringify(s), now(), id);
+}
+
+function today() { return new Date().toISOString().slice(0, 10); }
+function addDays(iso: string, n: number) { return new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10); }
+
+function approvedCreatives(ctx: AppCtx, p: ProjectRow) {
+  const rows = ctx.db.all<{ id: string; title: string; approved_version: number; angle: string }>(`SELECT id, title, approved_version, angle FROM creatives WHERE project_id = ? AND status = 'approved' ORDER BY created_at`, p.id);
+  return rows.map(r => {
+    const v = ctx.db.get<{ content: string }>('SELECT content FROM creative_versions WHERE creative_id = ? AND version = ?', r.id, r.approved_version)!;
+    const c = json<CreativeContent>(v.content, {} as CreativeContent);
+    const video = ctx.db.get<{ id: string }>(`SELECT id FROM assets WHERE project_id = ? AND kind = 'creative_video' AND json_extract(meta, '$.creativeId') = ? AND json_extract(meta, '$.version') = ? ORDER BY created_at DESC LIMIT 1`, p.id, r.id, r.approved_version);
+    return { id: r.id, title: r.title, angle: r.angle, version: r.approved_version, aspect: c.aspect, copy: c.platformCopy, headline: c.headline, primaryText: c.primaryText, image: c.scenes?.find(s => s.image)?.image ?? null, videoAssetId: video?.id ?? null };
+  });
+}
+
+function storeUrl(ctx: AppCtx, p: ProjectRow): string {
+  const s = ctx.db.get<{ published: string | null }>('SELECT published FROM stores WHERE project_id = ?', p.id);
+  return json<{ url?: string }>(s?.published, {}).url ?? '';
+}
+
+/** A draft prefilled from earlier stages. Nothing here can spend money. */
+export function defaultConfig(ctx: AppCtx, p: ProjectRow, platform: Platform): CampaignConfig {
+  const creatives = approvedCreatives(ctx, p);
+  const first = creatives[0];
+  const econ = economicsInputs(ctx, p.id);
+  const breakEven = econ ? computeEconomics(econ.inputs).breakEvenCpaCents : null;
+  // A small test budget: the platform minimum, or a fifth of the break-even CPA when that is higher. Shown as a suggestion, never applied silently.
+  const daily = Math.max(MIN_DAILY_CENTS[platform], breakEven ? Math.round(breakEven / 5 / 100) * 100 : 0) || MIN_DAILY_CENTS[platform];
+  const start = addDays(today(), 1);
+  const market = p.market && /^[A-Z]{2}$/.test(p.market) ? [p.market] : [];
+  return {
+    name: `${p.name} · ${platform === 'meta' ? 'Meta' : 'TikTok'} test`,
+    platform,
+    objective: platform === 'meta' ? 'OUTCOME_SALES' : 'WEB_CONVERSIONS',
+    destinationUrl: storeUrl(ctx, p),
+    creativeIds: creatives.slice(0, 3).map(c => c.id),
+    primaryText: platform === 'meta' ? first?.copy?.meta.primaryText ?? first?.primaryText ?? '' : first?.copy?.tiktok.adText ?? '',
+    headline: platform === 'meta' ? first?.copy?.meta.headline ?? first?.headline ?? '' : (first?.headline ?? '').slice(0, 100),
+    cta: 'SHOP_NOW',
+    countries: market,
+    ageMin: 18, ageMax: 65,
+    placements: 'automatic',
+    dailyBudgetCents: daily,
+    currency: p.currency || 'USD',
+    startDate: start,
+    endDate: addDays(start, 6),
+  };
+}
+
+function view(ctx: AppCtx, p: ProjectRow, row: CampaignRow) {
+  const s = json<CampaignState>(row.state, null as unknown as CampaignState);
+  const pubs = ctx.db.all<{ idempotency_key: string; status: string; external_ids: string; error: string | null; created_at: string; updated_at: string }>('SELECT idempotency_key, status, external_ids, error, created_at, updated_at FROM campaign_publications WHERE campaign_id = ? ORDER BY created_at', row.id);
+  const m = ctx.db.get<{ fetched_at: string; metrics: string }>('SELECT fetched_at, metrics FROM campaign_metrics WHERE campaign_id = ? ORDER BY id DESC LIMIT 1', row.id);
+  const basis = campaignBasis(ctx, p);
+  const max = maxSpendCents(s.config);
+  const job = ctx.db.get<{ id: string; status: string; progress: string | null; error: string | null }>(`SELECT id, status, progress, error FROM jobs WHERE kind = 'campaign.publish' AND json_extract(payload, '$.campaignId') = ? ORDER BY created_at DESC LIMIT 1`, row.id);
+  const connected = isConnected(ctx, p.org_id, CONNECTION[s.config.platform]);
+  return {
+    id: row.id, status: s.status, config: s.config, configHash: s.configHash, authorization: s.authorization, isSample: s.isSample,
+    maxSpendCents: max, days: scheduledDays(s.config), issues: validateConfig(s.config, { today: today() }),
+    stale: !!(row.based_on && row.based_on !== basis) && !LIVE.includes(s.status),
+    publications: pubs.map(x => ({ key: x.idempotency_key, status: x.status, error: x.error, externalIds: json(x.external_ids, {}), createdAt: x.created_at, updatedAt: x.updated_at })),
+    metrics: m ? { fetchedAt: m.fetched_at, values: json(m.metrics, {}) } : null,
+    connected, liveAllowed: liveAllowed(ctx), job,
+    canPublish: !s.isSample && connected && liveAllowed(ctx) && (s.status === 'authorized' || (s.status === 'failed' && !!s.authorization)),
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  };
+}
+
+/** Metric slots shown before any provider data exists: every one is "unavailable", never zero. */
+const EMPTY_METRICS = ['spend', 'impressions', 'clicks', 'ctr', 'cpc', 'conversions', 'cpa', 'roas'];
+
+export function registerLaunchRoutes(app: FastifyInstance, ctx: AppCtx) {
+  const org = (req: { auth?: { orgId: string } }) => req.auth!.orgId;
+
+  ctx.jobs.register('campaign.publish', async (job) => {
+    const { campaignId, key, userId } = job.payload as { campaignId: string; key: string; userId: string };
+    const { row, state } = load(ctx, job.job.org_id, campaignId);
+    const p = getProject(ctx, row.org_id, row.project_id);
+    const pub = state.publications.find(x => x.key === key);
+    if (!pub || pub.status !== 'pending' || state.status !== 'publishing') return { skipped: true }; // already handled: idempotent
+    const fail = (message: string) => {
+      ctx.db.tx(() => {
+        const cur = load(ctx, row.org_id, row.id).state;
+        save(ctx, row.id, publishFailed(cur, key, message));
+        ctx.db.run('UPDATE campaign_publications SET status = ?, error = ?, updated_at = ? WHERE idempotency_key = ?', 'failed', message, now(), key);
+      });
+      activity(ctx, { orgId: p.org_id, projectId: p.id, userId, action: 'launch.publish_failed', detail: { campaignId, error: message } });
+    };
+    if (state.isSample || !liveAllowed(ctx)) { fail(state.isSample ? 'Sample campaigns never publish.' : 'Live publishing is turned off on this server.'); throw new PermanentJobError('Publishing refused.'); }
+    const adapter = CAMPAIGN_ADAPTERS[state.config.platform];
+    const creatives = approvedCreatives(ctx, p).filter(c => state.config.creativeIds.includes(c.id)).map(c => ({
+      id: c.id,
+      videoUrl: c.videoAssetId ? publicMediaUrl(ctx, c.videoAssetId) : null,
+      imageUrl: c.image?.startsWith('/api/assets/') ? publicMediaUrl(ctx, c.image.split('/')[3]) : c.image?.startsWith('https://') ? c.image : null,
+    }));
+    if (creatives.length !== state.config.creativeIds.length) { fail('A selected creative is no longer approved.'); throw new PermanentJobError('Creative not approved.'); }
+    job.progress(`Creating paused ${state.config.platform === 'meta' ? 'Meta' : 'TikTok'} campaign, then activating it`);
+    try {
+      const res = await adapter.publish(providerCtx(ctx, p.org_id, CONNECTION[state.config.platform]), state.config, { maxSpendCents: state.authorization!.maxSpendCents, creatives, idempotencyKey: key });
+      ctx.db.tx(() => {
+        const cur = load(ctx, row.org_id, row.id).state;
+        save(ctx, row.id, publishSucceeded(cur, key));
+        ctx.db.run('UPDATE campaign_publications SET status = ?, external_ids = ?, updated_at = ? WHERE idempotency_key = ?', 'published', JSON.stringify(res.externalIds), now(), key);
+      });
+      activity(ctx, { orgId: p.org_id, projectId: p.id, userId, action: 'launch.published', detail: { campaignId, platform: state.config.platform } });
+      return { externalIds: res.externalIds };
+    } catch (e) {
+      // Never retried automatically: a retry could duplicate objects at the provider. The user can retry with a new key.
+      fail(e instanceof Error ? e.message : String(e));
+      throw new PermanentJobError(e instanceof Error ? e.message : String(e));
+    }
+  });
+
+  app.get('/api/projects/:id/launch', async (req) => {
+    const p = getProject(ctx, org(req), (req.params as { id: string }).id);
+    const rows = ctx.db.all<CampaignRow>('SELECT * FROM campaigns WHERE project_id = ? ORDER BY created_at', p.id);
+    return {
+      campaigns: rows.map(r => view(ctx, p, r)),
+      creatives: approvedCreatives(ctx, p),
+      destination: storeUrl(ctx, p),
+      connections: { meta: isConnected(ctx, p.org_id, 'meta_ads'), tiktok: isConnected(ctx, p.org_id, 'tiktok_ads') },
+      objectives: OBJECTIVES, minDailyCents: MIN_DAILY_CENTS, maxDays: MAX_DAYS, liveAllowed: liveAllowed(ctx), isSample: !!p.is_sample,
+      emptyMetrics: Object.fromEntries(EMPTY_METRICS.map(k => [k, unavailable('No provider data yet')])),
+    };
+  });
+
+  app.post('/api/projects/:id/campaigns', async (req) => {
+    const p = getProject(ctx, org(req), (req.params as { id: string }).id);
+    const { platform } = z.object({ platform: z.enum(['meta', 'tiktok']) }).parse(req.body);
+    const state = createCampaign(defaultConfig(ctx, p, platform), !!p.is_sample);
+    const id = uid('cmp');
+    ctx.db.run('INSERT INTO campaigns (id, org_id, project_id, platform, state, based_on, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)', id, p.org_id, p.id, platform, JSON.stringify(state), campaignBasis(ctx, p), now(), now());
+    activity(ctx, { orgId: p.org_id, projectId: p.id, userId: req.auth!.userId, action: 'launch.draft_created', detail: { campaignId: id, platform } });
+    return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', id)!);
+  });
+
+  const ConfigPatch = z.object({
+    name: z.string().max(200), objective: z.string(), destinationUrl: z.string().max(2000), creativeIds: z.array(z.string()).max(10),
+    primaryText: z.string().max(2200), headline: z.string().max(100), cta: z.string().max(40), countries: z.array(z.string().length(2)).max(50),
+    ageMin: z.number().int(), ageMax: z.number().int(), placements: z.enum(['automatic', 'feeds', 'stories_reels']),
+    dailyBudgetCents: z.number().int(), currency: z.string().length(3), startDate: z.string(), endDate: z.string(), pixelId: z.string().max(40).optional(),
+  }).partial();
+
+  app.put('/api/campaigns/:cid', async (req) => {
+    const { row, state } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    const p = getProject(ctx, row.org_id, row.project_id);
+    const patch = ConfigPatch.parse(req.body);
+    if (patch.creativeIds) {
+      const ok = new Set(approvedCreatives(ctx, p).map(c => c.id));
+      if (patch.creativeIds.some(id => !ok.has(id))) throw new HttpError(400, 'Only approved creatives from this project can be used.');
+    }
+    let next: CampaignState;
+    try { next = edit(state, { ...patch, countries: patch.countries?.map(c => c.toUpperCase()) }); } catch (e) { campaignError(e); }
+    if (state.authorization && !next.authorization) activity(ctx, { orgId: p.org_id, projectId: p.id, userId: req.auth!.userId, action: 'launch.authorization_dropped', detail: { campaignId: row.id, reason: 'edited' } });
+    save(ctx, row.id, next, campaignBasis(ctx, p));
+    return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);
+  });
+
+  app.post('/api/campaigns/:cid/validate', async (req) => {
+    const { row, state } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    const p = getProject(ctx, row.org_id, row.project_id);
+    let next: CampaignState;
+    try { next = markReady(state, today()); } catch (e) { campaignError(e); }
+    save(ctx, row.id, next);
+    return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);
+  });
+
+  /**
+   * The spend authorization. The user types the exact maximum they saw on the
+   * review screen; it must equal daily budget × days for the current config.
+   */
+  app.post('/api/campaigns/:cid/authorize', async (req) => {
+    requireRole(req, ['owner', 'admin']);
+    const { row, state } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    const p = getProject(ctx, row.org_id, row.project_id);
+    const { maxSpendCents: confirmed, acknowledge } = z.object({ maxSpendCents: z.number().int().positive(), acknowledge: z.literal(true) }).parse(req.body);
+    void acknowledge;
+    let next: CampaignState;
+    try { next = authorize(state, { maxSpendCents: confirmed, approvedBy: req.auth!.userId, approvedAt: now() }); } catch (e) { campaignError(e); }
+    save(ctx, row.id, next);
+    audit(ctx, { orgId: p.org_id, userId: req.auth!.userId, action: 'campaign.spend_authorized', target: row.id, meta: { maxSpendCents: confirmed, currency: next.config.currency, configHash: next.configHash }, ip: req.ip });
+    activity(ctx, { orgId: p.org_id, projectId: p.id, userId: req.auth!.userId, action: 'launch.authorized', detail: { campaignId: row.id, statement: next.authorization!.statement } });
+    return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);
+  });
+
+  app.post('/api/campaigns/:cid/revoke', async (req) => {
+    const { row, state } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    const p = getProject(ctx, row.org_id, row.project_id);
+    let next: CampaignState;
+    try { next = revokeAuthorization(state); } catch (e) { campaignError(e); }
+    save(ctx, row.id, next);
+    activity(ctx, { orgId: p.org_id, projectId: p.id, userId: req.auth!.userId, action: 'launch.authorization_revoked', detail: { campaignId: row.id } });
+    return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);
+  });
+
+  /** Idempotent: the same key always returns the same publication; one live publication per campaign. */
+  app.post('/api/campaigns/:cid/publish', async (req) => {
+    requireRole(req, ['owner', 'admin']);
+    const { key } = z.object({ key: z.string().min(8).max(100) }).parse(req.body);
+    const { row } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    const p = getProject(ctx, row.org_id, row.project_id);
+    const existing = ctx.db.get<{ campaign_id: string }>('SELECT campaign_id FROM campaign_publications WHERE idempotency_key = ?', key);
+    if (existing && existing.campaign_id !== row.id) throw new HttpError(409, 'This request key belongs to another campaign.');
+    if (!existing) {
+      if (p.is_sample) throw new HttpError(403, 'Sample projects never publish campaigns.', 'sample');
+      if (!liveAllowed(ctx)) throw new HttpError(403, 'Live publishing is turned off on this server (development or test mode).', 'live_disabled');
+      if (!isConnected(ctx, p.org_id, CONNECTION[row.platform as Platform])) throw new HttpError(412, `Connect your ${row.platform === 'meta' ? 'Meta' : 'TikTok'} ad account first.`, 'missing_credentials');
+    }
+    const created = ctx.db.tx(() => {
+      const cur = load(ctx, row.org_id, row.id).state;
+      let next: CampaignState;
+      try { next = beginPublish(cur, key); } catch (e) { campaignError(e); }
+      if (next === cur) return false;
+      ctx.db.run('INSERT INTO campaign_publications (id, campaign_id, idempotency_key, config_hash, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', uid('pub'), row.id, key, next.configHash, 'pending', now(), now());
+      save(ctx, row.id, next);
+      return true;
+    });
+    if (created) {
+      audit(ctx, { orgId: p.org_id, userId: req.auth!.userId, action: 'campaign.publish_requested', target: row.id, meta: { key }, ip: req.ip });
+      ctx.jobs.enqueue({ orgId: p.org_id, projectId: p.id, kind: 'campaign.publish', payload: { campaignId: row.id, key, userId: req.auth!.userId }, idempotencyKey: `publish-campaign:${key}`, maxAttempts: 1 });
+    }
+    return { created, campaign: view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!) };
+  });
+
+  async function providerStep(p: ProjectRow, state: CampaignState, rowId: string, fn: (ids: Record<string, string>) => Promise<void>) {
+    const pub = ctx.db.get<{ external_ids: string }>(`SELECT external_ids FROM campaign_publications WHERE campaign_id = ? AND status = 'published' ORDER BY created_at DESC LIMIT 1`, rowId);
+    if (!pub) throw new HttpError(409, 'No live publication for this campaign.');
+    try { await fn(json(pub.external_ids, {})); } catch (e) { providerErrorToHttp(e); }
+    void p; void state;
+  }
+
+  app.post('/api/campaigns/:cid/pause', async (req) => {
+    const { row, state } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    const p = getProject(ctx, row.org_id, row.project_id);
+    let next: CampaignState;
+    try { next = pause(state); } catch (e) { campaignError(e); }
+    await providerStep(p, state, row.id, ids => CAMPAIGN_ADAPTERS[state.config.platform].setStatus(providerCtx(ctx, p.org_id, CONNECTION[state.config.platform]), ids, 'paused'));
+    save(ctx, row.id, next);
+    activity(ctx, { orgId: p.org_id, projectId: p.id, userId: req.auth!.userId, action: 'launch.paused', detail: { campaignId: row.id } });
+    return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);
+  });
+
+  app.post('/api/campaigns/:cid/resume', async (req) => {
+    requireRole(req, ['owner', 'admin']);
+    const { row, state } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    const p = getProject(ctx, row.org_id, row.project_id);
+    let next: CampaignState;
+    try { next = resume(state); } catch (e) { campaignError(e); }
+    await providerStep(p, state, row.id, ids => CAMPAIGN_ADAPTERS[state.config.platform].setStatus(providerCtx(ctx, p.org_id, CONNECTION[state.config.platform]), ids, 'active'));
+    save(ctx, row.id, next);
+    activity(ctx, { orgId: p.org_id, projectId: p.id, userId: req.auth!.userId, action: 'launch.resumed', detail: { campaignId: row.id } });
+    return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);
+  });
+
+  /** Lowering applies at once; raising above the authorized maximum needs the new exact maximum confirmed. */
+  app.post('/api/campaigns/:cid/budget', async (req) => {
+    requireRole(req, ['owner', 'admin']);
+    const { dailyBudgetCents, confirmMaxSpendCents } = z.object({ dailyBudgetCents: z.number().int().positive(), confirmMaxSpendCents: z.number().int().positive().optional() }).parse(req.body);
+    const { row, state } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    const p = getProject(ctx, row.org_id, row.project_id);
+    let next: CampaignState;
+    try {
+      next = changeLiveBudget(state, dailyBudgetCents, confirmMaxSpendCents ? { maxSpendCents: confirmMaxSpendCents, approvedBy: req.auth!.userId, approvedAt: now() } : undefined);
+    } catch (e) { campaignError(e); }
+    await providerStep(p, state, row.id, ids => CAMPAIGN_ADAPTERS[state.config.platform].setDailyBudget(providerCtx(ctx, p.org_id, CONNECTION[state.config.platform]), ids, dailyBudgetCents, next.authorization!.maxSpendCents));
+    save(ctx, row.id, next);
+    if (next.authorization!.maxSpendCents !== state.authorization!.maxSpendCents) audit(ctx, { orgId: p.org_id, userId: req.auth!.userId, action: 'campaign.budget_increase_authorized', target: row.id, meta: { maxSpendCents: next.authorization!.maxSpendCents }, ip: req.ip });
+    activity(ctx, { orgId: p.org_id, projectId: p.id, userId: req.auth!.userId, action: 'launch.budget_changed', detail: { campaignId: row.id, dailyBudgetCents } });
+    return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', row.id)!);
+  });
+
+  /** Metrics come only from the provider. Nothing is estimated for a live campaign. */
+  app.post('/api/campaigns/:cid/metrics/sync', async (req) => {
+    const { row, state } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    const p = getProject(ctx, row.org_id, row.project_id);
+    let values: Record<string, unknown> = {};
+    await providerStep(p, state, row.id, async ids => { values = await CAMPAIGN_ADAPTERS[state.config.platform].metrics(providerCtx(ctx, p.org_id, CONNECTION[state.config.platform]), ids); });
+    ctx.db.run('INSERT INTO campaign_metrics (campaign_id, fetched_at, metrics) VALUES (?,?,?)', row.id, now(), JSON.stringify(values));
+    return view(ctx, p, row);
+  });
+
+  app.post('/api/campaigns/:cid/duplicate', async (req) => {
+    const { row, state } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    const p = getProject(ctx, row.org_id, row.project_id);
+    const copy = createCampaign({ ...state.config, name: `${state.config.name} (copy)` }, !!p.is_sample);
+    const id = uid('cmp');
+    ctx.db.run('INSERT INTO campaigns (id, org_id, project_id, platform, state, based_on, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)', id, p.org_id, p.id, row.platform, JSON.stringify(copy), campaignBasis(ctx, p), now(), now());
+    return view(ctx, p, ctx.db.get<CampaignRow>('SELECT * FROM campaigns WHERE id = ?', id)!);
+  });
+
+  app.delete('/api/campaigns/:cid', async (req) => {
+    const { row, state } = load(ctx, org(req), (req.params as { cid: string }).cid);
+    if (LIVE.includes(state.status)) throw new HttpError(409, 'Pause the campaign in the ad platform first; live campaigns are kept for the record.');
+    if (ctx.db.get(`SELECT 1 FROM campaign_publications WHERE campaign_id = ? AND status = 'published'`, row.id)) throw new HttpError(409, 'Published campaigns are kept for the record.');
+    ctx.db.run('DELETE FROM campaigns WHERE id = ?', row.id);
+    return { ok: true };
+  });
+}
