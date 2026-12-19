@@ -31,6 +31,7 @@
 - Secret key rotation needs re-entering credentials.
 - Budget changes are serialized per campaign inside one process. Running several app processes against one database is not supported.
 - Platform minimum daily budgets are stored as one figure per platform, not per currency; the platform itself rejects lower budgets.
+- The SSRF guard resolves DNS before fetching and the fetch resolves again, so a fast DNS rebinding could slip between the two. Local AI hosts are limited to an operator allowlist (`AI_PRIVATE_HOSTS`).
 - None of the live ad adapters has been run against a real ad account (no test accounts were available). See docs/PROVIDERS.md.
 
 Report security problems to the project owner privately, not in public issues.
