@@ -1,0 +1,132 @@
+/* CommerceForge design tokens — Material 3 color roles, one restrained accent,
+   neutral surfaces, 4px spacing, a short type scale. Light is the default;
+   dark follows the system unless the user picks a theme. */
+
+:root {
+  --font: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+
+  /* spacing (4px grid) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px; --s12: 48px; --s16: 64px;
+  /* shape */
+  --r-xs: 4px; --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 28px; --r-full: 999px;
+  /* type scale */
+  --t-display: 600 36px/44px var(--font);
+  --t-headline: 600 28px/36px var(--font);
+  --t-title-l: 600 22px/28px var(--font);
+  --t-title-m: 600 16px/24px var(--font);
+  --t-title-s: 600 14px/20px var(--font);
+  --t-body-l: 400 16px/24px var(--font);
+  --t-body-m: 400 14px/20px var(--font);
+  --t-body-s: 400 12px/16px var(--font);
+  --t-label-l: 500 14px/20px var(--font);
+  --t-label-m: 500 12px/16px var(--font);
+  --t-label-s: 500 11px/16px var(--font);
+  /* motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --d-fast: 120ms; --d-med: 220ms; --d-slow: 320ms;
+
+  /* light color roles */
+  --primary: #2e4c8f;
+  --on-primary: #ffffff;
+  --primary-container: #dae2ff;
+  --on-primary-container: #0f2b66;
+  --secondary-container: #e1e2ec;
+  --on-secondary-container: #191c25;
+  --surface: #fbfaf9;
+  --surface-dim: #e9e7e4;
+  --surface-c-lowest: #ffffff;
+  --surface-c-low: #f6f5f3;
+  --surface-c: #f1efed;
+  --surface-c-high: #ebe9e7;
+  --surface-c-highest: #e5e3e1;
+  --on-surface: #1b1c1e;
+  --on-surface-variant: #46474c;
+  --muted: #64656b;
+  --outline: #76777d;
+  --outline-variant: #d7d6db;
+  --inverse-surface: #2f3033;
+  --inverse-on-surface: #f2f0f4;
+  --error: #b3261e; --on-error: #fff; --error-container: #f9dedc; --on-error-container: #410e0b;
+  --success: #1e6b3a; --success-container: #d3ecd9; --on-success-container: #0b3a1c;
+  --warning: #7a5300; --warning-container: #fbe7c0; --on-warning-container: #3a2800;
+  --info-container: #e3e9f7; --on-info-container: #1d2d55;
+  --scrim: rgba(17, 18, 20, 0.42);
+  --shadow-1: 0 1px 2px rgba(17, 18, 20, 0.06), 0 1px 3px rgba(17, 18, 20, 0.05);
+  --shadow-2: 0 2px 6px rgba(17, 18, 20, 0.07), 0 8px 24px rgba(17, 18, 20, 0.06);
+  --shadow-3: 0 12px 40px rgba(17, 18, 20, 0.16);
+  --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --primary: #b0c6ff;
+    --on-primary: #10295e;
+    --primary-container: #2a4177;
+    --on-primary-container: #dae2ff;
+    --secondary-container: #3f4350;
+    --on-secondary-container: #e1e2ec;
+    --surface: #121315;
+    --surface-dim: #121315;
+    --surface-c-lowest: #0d0e10;
+    --surface-c-low: #1a1b1e;
+    --surface-c: #1e1f22;
+    --surface-c-high: #28292c;
+    --surface-c-highest: #333437;
+    --on-surface: #e4e2e6;
+    --on-surface-variant: #c6c6cc;
+    --muted: #a3a3aa;
+    --outline: #909096;
+    --outline-variant: #45464c;
+    --inverse-surface: #e4e2e6;
+    --inverse-on-surface: #2f3033;
+    --error: #f2b8b5; --on-error: #601410; --error-container: #8c1d18; --on-error-container: #f9dedc;
+    --success: #8fd6a4; --success-container: #1a4d2b; --on-success-container: #c9f0d4;
+    --warning: #f1c26b; --warning-container: #5a3f00; --on-warning-container: #fbe7c0;
+    --info-container: #26355c; --on-info-container: #dae2ff;
+    --scrim: rgba(0, 0, 0, 0.6);
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-2: 0 4px 16px rgba(0, 0, 0, 0.4);
+    --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.55);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --primary: #b0c6ff;
+  --on-primary: #10295e;
+  --primary-container: #2a4177;
+  --on-primary-container: #dae2ff;
+  --secondary-container: #3f4350;
+  --on-secondary-container: #e1e2ec;
+  --surface: #121315;
+  --surface-dim: #121315;
+  --surface-c-lowest: #0d0e10;
+  --surface-c-low: #1a1b1e;
+  --surface-c: #1e1f22;
+  --surface-c-high: #28292c;
+  --surface-c-highest: #333437;
+  --on-surface: #e4e2e6;
+  --on-surface-variant: #c6c6cc;
+  --muted: #a3a3aa;
+  --outline: #909096;
+  --outline-variant: #45464c;
+  --inverse-surface: #e4e2e6;
+  --inverse-on-surface: #2f3033;
+  --error: #f2b8b5; --on-error: #601410; --error-container: #8c1d18; --on-error-container: #f9dedc;
+  --success: #8fd6a4; --success-container: #1a4d2b; --on-success-container: #c9f0d4;
+  --warning: #f1c26b; --warning-container: #5a3f00; --on-warning-container: #fbe7c0;
+  --info-container: #26355c; --on-info-container: #dae2ff;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --d-fast: 0ms; --d-med: 0ms; --d-slow: 0ms; }
+  *, *::before, *::after { animation-duration: 0ms !important; transition-duration: 0ms !important; }
+}

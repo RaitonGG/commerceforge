@@ -103,11 +103,13 @@ export async function buildApp(ctx: AppCtx, opts: { logger?: boolean } = {}): Pr
 
   const dist = resolve(findRoot(), 'web', 'dist');
   if (existsSync(resolve(dist, 'index.html'))) {
-    const indexHtml = readFileSync(resolve(dist, 'index.html'), 'utf8');
-    await app.register(fstatic, { root: dist, wildcard: false, index: false, setHeaders: (res, p) => { if (p.includes('/assets/')) (res as unknown as { setHeader(k: string, v: string): void }).setHeader('cache-control', 'public, max-age=31536000, immutable'); } });
+    // Re-read after a rebuild in development; cached in production.
+    let cachedIndex: string | null = null;
+    const indexHtml = () => (process.env.NODE_ENV === 'production' && cachedIndex) || (cachedIndex = readFileSync(resolve(dist, 'index.html'), 'utf8'));
+    await app.register(fstatic, { root: dist, wildcard: true, index: false, setHeaders: (res, p) => { if (p.includes('/assets/')) (res as unknown as { header(k: string, v: string): void }).header('cache-control', 'public, max-age=31536000, immutable'); } });
     app.setNotFoundHandler((req, reply) => {
       if (req.method !== 'GET' || req.url.startsWith('/api/')) return reply.status(404).send({ error: 'Not found', code: 'not_found' });
-      return reply.header('content-security-policy', CSP).type('text/html').send(indexHtml);
+      return reply.header('content-security-policy', CSP).type('text/html').header('cache-control', 'no-cache').send(indexHtml());
     });
     app.addHook('onSend', async (req, reply, payload) => {
       if (!req.url.startsWith('/api/') && String(reply.getHeader('content-type') ?? '').includes('text/html')) reply.header('content-security-policy', CSP);

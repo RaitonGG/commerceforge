@@ -19,16 +19,24 @@ export function suggestedPrice(landedCents: number): number {
   return Math.max(99, Math.ceil((landedCents * 3) / 100) * 100 - 1);
 }
 
+/**
+ * Fill the calculator from the chosen offer. Supplier prices are only copied when they are in the
+ * project's currency: no exchange rate is guessed. Otherwise cost and shipping stay empty for the
+ * user to enter at the rate their card actually charges, and the offer's own figures are shown beside them.
+ */
 export function prefillEconomics(currency: string, offer: SupplierOffer | null, prev: EconomicsInputs | null): EconomicsInputs {
   const base = prev ?? emptyInputs(currency);
-  const landed = offer?.priceCents !== null && offer?.priceCents !== undefined ? offer.priceCents + (offer.shippingCents ?? 0) : null;
+  const sameCurrency = !!offer && offer.currency === currency;
+  const cost = sameCurrency ? offer!.priceCents : null;
+  const shipping = sameCurrency ? offer!.shippingCents : null;
+  const landed = cost !== null ? cost + (shipping ?? 0) : null;
   const price = base.priceCents ?? (landed !== null ? suggestedPrice(landed) : null);
   return {
     ...base,
     currency,
     priceCents: price,
-    productCostCents: offer?.priceCents ?? null,
-    shippingCents: offer ? offer.shippingCents : null,
+    productCostCents: sameCurrency ? cost : (base.productCostCents ?? null),
+    shippingCents: sameCurrency ? shipping : (base.shippingCents ?? null),
     packagingCents: base.packagingCents ?? 0,
     paymentFeeBps: base.paymentFeeBps ?? 290,
     paymentFixedCents: base.paymentFixedCents ?? 30,
@@ -39,8 +47,8 @@ export function prefillEconomics(currency: string, offer: SupplierOffer | null, 
     assumedCpaCents: base.assumedCpaCents ?? (price !== null ? Math.round(price * 0.35) : null),
     confirmed: {
       ...(base.confirmed ?? {}),
-      productCostCents: offer?.priceCents !== null && offer?.priceCents !== undefined,
-      shippingCents: offer?.shippingCents !== null && offer?.shippingCents !== undefined,
+      productCostCents: cost !== null,
+      shippingCents: shipping !== null,
     },
   };
 }

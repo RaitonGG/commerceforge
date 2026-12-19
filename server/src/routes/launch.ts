@@ -65,7 +65,15 @@ function approvedCreatives(ctx: AppCtx, p: ProjectRow) {
 
 function storeUrl(ctx: AppCtx, p: ProjectRow): string {
   const s = ctx.db.get<{ published: string | null }>('SELECT published FROM stores WHERE project_id = ?', p.id);
-  return json<{ url?: string }>(s?.published, {}).url ?? '';
+  const url = json<{ url?: string }>(s?.published, {}).url;
+  if (url) return url;
+  // The sample never has a real store; a reserved .example address keeps the walkthrough complete without pointing anywhere real.
+  if (p.is_sample) {
+    const v = ctx.db.get<{ content: string }>('SELECT v.content FROM stores s JOIN store_versions v ON v.project_id = s.project_id AND v.version = COALESCE(s.approved_version, s.current_version) WHERE s.project_id = ?', p.id);
+    const handle = json<{ seo?: { handle?: string } }>(v?.content, {}).seo?.handle || 'product';
+    return `https://sample-store.example/products/${encodeURIComponent(handle)}`;
+  }
+  return '';
 }
 
 /** A draft prefilled from earlier stages. Nothing here can spend money. */

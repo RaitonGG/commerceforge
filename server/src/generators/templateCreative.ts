@@ -101,7 +101,7 @@ export function generateConceptsTemplate(ctx: GenContext, count = 3, analysis?: 
     const motions: CreativeContent['scenes'][number]['motion'][] = ['zoom_in', 'pan_left', 'zoom_out', 'still'];
     const per = Math.round((total / 4) * 10) / 10;
     const scenes = sceneSets[angle].map(([visual, onScreenText, voiceover], k) => ({ durationS: per, visual, onScreenText: onScreenText.slice(0, 90), voiceover, image: img(i + k), motion: motions[k] }));
-    const primary = `${hook} The ${name} from ${brand}: ${featureLine.toLowerCase()}. ${ctx.supplier?.deliveryDays ? `Delivered in ${ctx.supplier.deliveryDays.min}–${ctx.supplier.deliveryDays.max} business days.` : ''}`.replace(/\s+/g, ' ').trim();
+    const primary = `${/[.!?]$/.test(hook.trim()) ? hook.trim() : `${hook.trim()}.`} The ${name} from ${brand}: ${featureLine.toLowerCase()}. ${ctx.supplier?.deliveryDays ? `Estimated delivery: ${ctx.supplier.deliveryDays.min}–${ctx.supplier.deliveryDays.max} business days.` : ''}`.replace(/\s+/g, ' ').trim();
     const title = `${angleLabel(angle)} · ${name}`;
     return {
       title: title.slice(0, 80),

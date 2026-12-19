@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PlugZap, ExternalLink, CheckCircle2 } from 'lucide-react';
+import { get, put, post, del } from '../lib/api';
+import { PageHead } from '../components/Shell';
+import { Button, Badge, Status, PageLoading, ErrorState, Drawer, TextField, Notice, useErrorToast, useToast } from '../components/ui';
+import { ago } from '../lib/format';
+import { useSession } from '../lib/session';
+
+const CATEGORY: Record<string, string> = { ads: 'Ad research', suppliers: 'Suppliers', store: 'Store', campaigns: 'Ad accounts', ai: 'AI models', media: 'Media', billing: 'Billing' };
+const STATUS_INFO: Record<string, { label: string; tone: any }> = { implemented: { label: 'Available', tone: 'success' }, implemented_unverified: { label: 'Unverified', tone: 'warning' }, sample: { label: 'Sample', tone: 'sample' }, planned: { label: 'Planned', tone: 'outline' } };
+
+export default function Integrations() {
+  const q = useQuery({ queryKey: ['integrations'], queryFn: () => get('/api/integrations') });
+  const [open, setOpen] = useState<any>(null);
+  if (q.isLoading) return <PageLoading />;
+  if (q.error) return <ErrorState error={q.error} retry={() => q.refetch()} />;
+  const groups = Object.entries(CATEGORY).map(([k, label]) => ({ k, label, items: q.data.connections.filter((c: any) => c.info.category === k) })).filter(g => g.items.length);
+  return (
+    <>
+      <PageHead title="Integrations" sub="Connect the providers you use. Credentials are encrypted at rest and never sent to the browser. “Unverified” means the adapter follows the provider's documentation but has not been tested against a live account." />
+      <div className="stack lg">
+        {groups.map(g => (
+          <section key={g.k}>
+            <h2 className="section-title">{g.label}</h2>
+            <div className="grid auto">
+              {g.items.map((c: any) => (
+                <button key={c.info.id} onClick={() => setOpen(c)} className="card hover-card" style={{ all: 'unset', boxSizing: 'border-box', cursor: 'pointer', padding: 18, border: '1px solid var(--outline-variant)', borderRadius: 16, background: 'var(--surface-c-lowest)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div className="row between"><b>{c.info.name}</b><Status value={c.status} /></div>
+                  <span className="small muted clamp2">{c.info.summary}</span>
+                  <div className="row wrap" style={{ gap: 6 }}><Badge tone={STATUS_INFO[c.info.status]?.tone}>{STATUS_INFO[c.info.status]?.label}</Badge>{c.lastError && <Badge tone="error">Last test failed</Badge>}</div>
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      {open && <ProviderDrawer c={q.data.connections.find((x: any) => x.info.id === open.info.id) ?? open} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+function ProviderDrawer({ c, onClose }: { c: any; onClose: () => void }) {
+  const { me } = useSession();
+  const [values, setValues] = useState<Record<string, string>>(c.fields);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const qc = useQueryClient();
+  const toast = useToast();
+  const onError = useErrorToast();
+  const canEdit = me.user?.role !== 'member';
+  const refresh = () => qc.invalidateQueries({ queryKey: ['integrations'] });
+  const save = useMutation({ mutationFn: () => put(`/api/integrations/${c.info.id}`, values), onSuccess: (r: any) => { refresh(); toast({ text: r.status === 'incomplete' ? `Saved. Still missing: ${r.missing.join(', ')}` : 'Saved' }); }, onError });
+  const test = useMutation({ mutationFn: () => post(`/api/integrations/${c.info.id}/test`), onSuccess: (r: any) => { setResult(r); refresh(); }, onError: (e: any) => { setResult({ ok: false, message: e.message }); refresh(); } });
+  const remove = useMutation({ mutationFn: () => del(`/api/integrations/${c.info.id}`), onSuccess: () => { refresh(); onClose(); }, onError });
+  const info = c.info;
+  return (
+    <Drawer title={info.name} onClose={onClose}>
+      <div className="stack lg">
+        <div className="row wrap"><Status value={c.status} /><Badge tone={STATUS_INFO[info.status]?.tone}>{STATUS_INFO[info.status]?.label}</Badge>{c.lastOkAt && <span className="small muted">Last OK {ago(c.lastOkAt)}</span>}</div>
+        <p style={{ margin: 0 }}>{info.summary}</p>
+        {info.status === 'implemented_unverified' && <Notice tone="warning" title="Unverified adapter.">Built from the provider’s documentation; not yet tested against a live account. Use the connection test and report problems.</Notice>}
+        {info.status === 'planned' && <Notice tone="neutral">Not available in this release.</Notice>}
+        {info.credentials.length > 0 && info.status !== 'planned' && (
+          <section className="stack">
+            <h3 className="section-title" style={{ margin: 0 }}>Credentials</h3>
+            {info.credentials.map((f: any) => <TextField key={f.key} label={<>{f.label}{f.optional && <span className="muted"> (optional)</span>}</>} type={f.secret ? 'password' : 'text'} autoComplete="off" placeholder={f.placeholder} hint={f.help} value={values[f.key] ?? ''} disabled={!canEdit} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))} />)}
+            {!canEdit && <Notice tone="neutral">Only owners and admins can change credentials.</Notice>}
+            <div className="row wrap">
+              {canEdit && <Button variant="filled" loading={save.isPending} onClick={() => save.mutate()}>Save</Button>}
+              {c.status !== 'not_connected' && <Button variant="outlined" loading={test.isPending} onClick={() => test.mutate()}>Test connection</Button>}
+              {canEdit && c.status !== 'not_connected' && <Button variant="danger-text" onClick={() => remove.mutate()}>Disconnect</Button>}
+            </div>
+            {result && <Notice tone={result.ok ? 'success' : 'error'}>{result.message}</Notice>}
+            {c.lastError && !result && <Notice tone="error" title="Last error:">{c.lastError}</Notice>}
+          </section>
+        )}
+        {info.id === 'shopify' && <Notice tone="info">You can also connect Shopify with OAuth from a project’s Build stage when the operator has configured a Shopify app.</Notice>}
+        <section className="stack sm"><h3 className="section-title" style={{ margin: 0 }}>Can do</h3><ul className="checklist small">{info.capabilities.map((x: string) => <li key={x}><CheckCircle2 size={16} className="qa-ok" />{x}</li>)}</ul></section>
+        {info.unsupported.length > 0 && <section className="stack sm"><h3 className="section-title" style={{ margin: 0 }}>Cannot do</h3><ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{info.unsupported.map((x: string) => <li key={x}>{x}</li>)}</ul></section>}
+        {info.approvals.length > 0 && <section className="stack sm"><h3 className="section-title" style={{ margin: 0 }}>You need</h3><ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{info.approvals.map((x: string) => <li key={x}>{x}</li>)}</ul></section>}
+        {info.limitations.length > 0 && <section className="stack sm"><h3 className="section-title" style={{ margin: 0 }}>Limits</h3><ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{info.limitations.map((x: string) => <li key={x}>{x}</li>)}</ul></section>}
+        <dl className="kv small"><dt>Costs</dt><dd>{info.costs}</dd>{info.docsUrl?.startsWith('http') && <><dt>Docs</dt><dd><a href={info.docsUrl} target="_blank" rel="noreferrer noopener" className="row">Provider documentation <ExternalLink size={12} /></a></dd></>}</dl>
+      </div>
+    </Drawer>
+  );
+}

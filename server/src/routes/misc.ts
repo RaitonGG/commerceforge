@@ -49,7 +49,7 @@ export function registerMiscRoutes(app: FastifyInstance, ctx: AppCtx) {
     const o = org(req);
     let p = ctx.db.get<{ id: string }>('SELECT id FROM projects WHERE org_id = ? AND is_sample = 1 ORDER BY created_at LIMIT 1', o);
     if (!p) {
-      const created = createProject(ctx, { orgId: o, userId: req.auth!.userId, name: 'Sample: portable cooling product', isSample: true, market: 'DE', currency: 'EUR' });
+      const created = createProject(ctx, { orgId: o, userId: req.auth!.userId, name: 'Sample: portable cooling product', isSample: true, market: 'US', currency: 'USD' });
       p = { id: created.id };
       activity(ctx, { orgId: o, projectId: p.id, userId: req.auth!.userId, action: 'onboarding.sample_created' });
     }
