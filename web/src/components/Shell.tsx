@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, Link } from 'react-router-dom';
-import { LayoutDashboard, FolderKanban, Radar, Images, PlugZap, Settings, CreditCard, LogOut, Sun, Moon, Monitor } from 'lucide-react';
+import { LayoutDashboard, FolderKanban, Radar, Images, PlugZap, Settings, CreditCard, LogOut, Sun, Moon, Monitor, Menu, X } from 'lucide-react';
 import { useSession } from '../lib/session';
 import { post } from '../lib/api';
 import { initials } from '../lib/format';
@@ -9,7 +9,7 @@ const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
   { to: '/discover', label: 'Discover', icon: Radar },
-  { to: '/assets', label: 'Asset library', icon: Images },
+  { to: '/assets', label: 'Asset library', short: 'Assets', icon: Images },
   { to: '/integrations', label: 'Integrations', icon: PlugZap },
 ];
 
@@ -39,6 +39,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const loc = useLocation();
   useEffect(() => { window.scrollTo(0, 0); document.getElementById('main')?.focus({ preventScroll: true }); }, [loc.pathname]);
   const signOut = async () => { await post('/api/auth/signout'); refresh(); };
+  const [more, setMore] = useState(false);
+  useEffect(() => { setMore(false); }, [loc.pathname]);
+  useEffect(() => { if (!more) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [more]);
   return (
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
@@ -58,8 +61,20 @@ export function Shell({ children }: { children: ReactNode }) {
         <main id="main" className="content" tabIndex={-1}>{children}</main>
       </div>
       <nav className="mobile-bar" aria-label="Main">
-        {[...NAV.slice(0, 4), { to: '/settings', label: 'Settings', icon: Settings }].map(n => <NavLink key={n.to} to={n.to} end={'end' in n ? n.end : undefined} className={({ isActive }) => isActive ? 'active' : ''}><n.icon size={22} aria-hidden />{n.label.split(' ')[0]}</NavLink>)}
+        {NAV.slice(0, 4).map(n => <NavLink key={n.to} to={n.to} end={'end' in n ? n.end : undefined} className={({ isActive }) => isActive ? 'active' : ''}><n.icon size={22} aria-hidden />{'short' in n ? n.short : n.label}</NavLink>)}
+        <button type="button" className={more ? 'active' : ''} aria-expanded={more} aria-controls="more-sheet" onClick={() => setMore(m => !m)}>{more ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}More</button>
       </nav>
+      {more && <>
+        <div className="sheet-scrim" onClick={() => setMore(false)} aria-hidden />
+        <div id="more-sheet" className="more-sheet" role="dialog" aria-label="More">
+          <NavLink to="/integrations" className="nav-item"><PlugZap size={20} aria-hidden /><span className="label">Integrations</span></NavLink>
+          <NavLink to="/settings" className="nav-item"><Settings size={20} aria-hidden /><span className="label">Settings</span></NavLink>
+          <NavLink to="/billing" className="nav-item"><CreditCard size={20} aria-hidden /><span className="label">{me.mode === 'hosted' ? 'Plan & billing' : 'Plan'}</span></NavLink>
+          <div className="nav-sep" />
+          <ThemeToggle />
+          <button className="nav-item" onClick={signOut}><LogOut size={20} aria-hidden /><span className="label">Sign out of {me.org?.name}</span></button>
+        </div>
+      </>}
     </div>
   );
 }

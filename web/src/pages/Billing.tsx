@@ -36,7 +36,7 @@ export default function Billing() {
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', alignItems: 'stretch' }}>
         <PlanCard plan={d.selfHosted} current={self} highlight={self}
           action={<div className="stack sm">
-            {self ? <Badge tone="success">Your edition</Badge> : <span className="small muted">Run it yourself with Docker Compose. See the README in the source code.</span>}
+            {self ? <span><Badge tone="success">Your edition</Badge></span> : <span className="small muted">Run it yourself with Docker Compose. See the README in the source code.</span>}
             {hosting && <><a className="btn text sm" href={hosting.url} target="_blank" rel="noreferrer noopener sponsored" onClick={() => post('/api/affiliate/click', { program: 'hostinger', context: 'self_hosting' }).catch(() => {})}><Server size={14} />Need a server? Hostinger <ExternalLink size={12} /></a><span className="small muted">{hosting.disclosure}</span></>}
           </div>}
 />
@@ -58,7 +58,7 @@ function PlanCard({ plan, current, highlight, action, extra }: { plan: any; curr
   return (
     <article className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 14, border: current || highlight ? '1.5px solid var(--primary)' : undefined }}>
       <div className="stack" style={{ gap: 4 }}><b style={{ font: 'var(--t-title-m)' }}>{plan.name}</b><span className="small muted">{plan.blurb}</span></div>
-      <div className="row" style={{ alignItems: 'baseline', gap: 4 }}><span className="num" style={{ font: 'var(--t-headline)', letterSpacing: '-0.02em' }}>{plan.priceCents === 0 ? '$0' : money(plan.priceCents, plan.currency).replace(/\.00$/, '')}</span><span className="muted small">{plan.priceCents === 0 ? 'free and open source' : `/ ${plan.interval}`}</span></div>
+      <div className="row" style={{ alignItems: 'baseline', gap: 4 }}><span className="num" style={{ font: 'var(--t-headline)', letterSpacing: '-0.02em' }}>{plan.priceCents === 0 ? '$0' : money(plan.priceCents, plan.currency).replace(/\.00$/, '')}</span><span className="muted small">{plan.priceCents === 0 ? 'no subscription' : `/ ${plan.interval}`}</span></div>
       <ul className="checklist small" style={{ flex: 1 }}>{features.map(f => <li key={f}><Check size={16} className="qa-ok" aria-hidden />{f}</li>)}</ul>
       {action}
     </article>

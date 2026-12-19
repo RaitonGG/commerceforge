@@ -82,7 +82,7 @@ function HistoryDrawer({ id, onClose }: { id: string; onClose: () => void }) {
 export function StageIntro({ title, text, actions, stale }: { title: string; text: string; actions?: React.ReactNode; stale?: string[] }) {
   return (
     <div className="stack" style={{ marginBottom: 20 }}>
-      <div className="row wrap between top">
+      <div className="row wrap between top stage-intro-row">
         <div className="grow"><h2 style={{ font: 'var(--t-title-l)', margin: 0 }}>{title}</h2><p className="muted" style={{ margin: '4px 0 0', maxWidth: '75ch' }}>{text}</p></div>
         {actions && <div className="row wrap">{actions}</div>}
       </div>

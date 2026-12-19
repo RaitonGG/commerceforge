@@ -41,7 +41,7 @@ img { display: block; max-width: 100%; }
   .shell { grid-template-columns: 76px minmax(0, 1fr); }
   .rail { padding: var(--s3) var(--s2); align-items: center; }
   .rail .label, .brand span { display: none; }
-  .nav-item { width: 56px; justify-content: center; padding: 0; }
+  .rail .nav-item { width: 56px; justify-content: center; padding: 0; }
   .brand { padding: var(--s2) 0 var(--s4); }
   .content, .topbar { padding-left: var(--s6); padding-right: var(--s6); }
 }
@@ -303,3 +303,16 @@ a.hover-card { color: inherit; } a.hover-card:hover { text-decoration: none; }
 .table .sticky-end { position: sticky; right: 0; background: var(--surface-c-lowest); box-shadow: -1px 0 0 var(--outline-variant); }
 .table tbody tr:hover td.sticky-end { background: var(--surface-c-low); }
 .nowrap { white-space: nowrap; }
+.table tr.selected td.sticky-end { background: var(--surface-c-high); }
+button.nav-item { border: 0; background: none; width: 100%; text-align: left; cursor: pointer; }
+.mobile-bar button { all: unset; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 1; color: var(--on-surface-variant); font: var(--t-label-s); cursor: pointer; }
+.mobile-bar button.active { color: var(--on-surface); }
+.sheet-scrim { position: fixed; inset: 0; z-index: 28; background: var(--scrim); }
+.more-sheet { position: fixed; left: var(--s3); right: var(--s3); bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 29; display: flex; flex-direction: column; gap: var(--s1); padding: var(--s3); background: var(--surface-c-high); border-radius: var(--r-lg); box-shadow: var(--shadow-3, 0 8px 24px rgba(0,0,0,.2)); }
+@media (min-width: 768px) { .sheet-scrim, .more-sheet { display: none; } }
+@media (max-width: 767px) {
+  .page-head h1.ellipsis { white-space: normal; overflow: visible; text-overflow: clip; }
+  .stage-intro-row { flex-direction: column; align-items: stretch; }
+  .split.launch > aside { order: -1; }
+}
+@media (max-width: 1180px) { .split > aside, .split > aside > section { position: static !important; } }

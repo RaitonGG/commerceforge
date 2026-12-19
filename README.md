@@ -1,6 +1,6 @@
 # CommerceForge
 
-Open-source dropshipping automation in five stages, one project per product:
+Self-hostable dropshipping automation in five stages, one project per product. Intended to be open source; the license is the owner's decision and not chosen yet.
 
 1. **Discover** — search the Meta and TikTok ad libraries, group ads into products, score each product from the evidence. Every number says where it came from; missing numbers say *unavailable*, never zero.
 2. **Source** — match suppliers (AliExpress, CJdropshipping), compare landed cost, delivery and match confidence, and work out unit economics to the cent: break-even ROAS, break-even CPA, contribution.

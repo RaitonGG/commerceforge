@@ -106,9 +106,15 @@ export async function buildApp(ctx: AppCtx, opts: { logger?: boolean } = {}): Pr
     // Re-read after a rebuild in development; cached in production.
     let cachedIndex: string | null = null;
     const indexHtml = () => (process.env.NODE_ENV === 'production' && cachedIndex) || (cachedIndex = readFileSync(resolve(dist, 'index.html'), 'utf8'));
-    await app.register(fstatic, { root: dist, wildcard: true, index: false, setHeaders: (res, p) => { if (p.includes('/assets/')) (res as unknown as { header(k: string, v: string): void }).header('cache-control', 'public, max-age=31536000, immutable'); } });
+    // Hashed bundles: matched on every request so a rebuild needs no restart, cached forever by browsers.
+    await app.register(fstatic, { root: resolve(dist, 'assets'), prefix: '/assets/', wildcard: true, index: false, decorateReply: false, setHeaders: (res) => { (res as unknown as { header(k: string, v: string): void }).header('cache-control', 'public, max-age=31536000, immutable'); } });
+    // Top-level files from web/public; every other path falls through to the app shell below.
+    for (const f of ['favicon.svg']) if (existsSync(resolve(dist, f))) {
+      const body = readFileSync(resolve(dist, f));
+      app.get(`/${f}`, (_req, reply) => reply.type('image/svg+xml').header('cache-control', 'public, max-age=86400').send(body));
+    }
     app.setNotFoundHandler((req, reply) => {
-      if (req.method !== 'GET' || req.url.startsWith('/api/')) return reply.status(404).send({ error: 'Not found', code: 'not_found' });
+      if (req.method !== 'GET' || req.url.startsWith('/api/') || req.url.startsWith('/assets/')) return reply.status(404).send({ error: 'Not found', code: 'not_found' });
       return reply.header('content-security-policy', CSP).type('text/html').header('cache-control', 'no-cache').send(indexHtml());
     });
     app.addHook('onSend', async (req, reply, payload) => {

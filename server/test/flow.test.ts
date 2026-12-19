@@ -29,6 +29,15 @@ describe('the five stages on the sample project', () => {
     expect((await owner.req('POST', '/api/projects', { name: 'x' }, { origin: 'https://evil.example' })).statusCode).toBe(403);
   });
 
+  it('plan page data: self-hosted edition with no limits, hosted plans listed for reference', async () => {
+    const b = (await owner.get('/api/billing')).data;
+    expect(b.mode).toBe('self-hosted');
+    expect(b.selfHosted.priceCents).toBe(0);
+    expect(b.selfHosted.activeProjects).toBeNull();
+    expect(b.plans.map((p: any) => [p.id, p.priceCents, p.activeProjects])).toEqual([['starter', 2000, 1], ['growth', 4900, 5], ['scale', 9900, 15]]);
+    expect(b.checkoutAvailable).toBe(false);
+  });
+
   it('creates the labelled sample project with sample ads', async () => {
     const r = await owner.post('/api/onboarding/sample');
     expect(r.statusCode).toBe(200);

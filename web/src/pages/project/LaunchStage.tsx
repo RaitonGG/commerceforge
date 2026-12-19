@@ -70,7 +70,7 @@ function CampaignView({ c, d, onChanged, onReview }: { c: any; d: any; onChanged
   const metrics = c.metrics?.values ?? d.emptyMetrics;
 
   return (
-    <div className="split">
+    <div className="split launch">
       <div className="stack lg">
         {c.stale && <Notice tone="warning" title="Upstream changed.">Approved creatives, the price or the store link changed since this draft was made. Check the copy and destination.</Notice>}
         {live && (

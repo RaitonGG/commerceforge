@@ -54,7 +54,7 @@ export const SELF_HOSTED_PLAN: Plan = {
   monthlyMediaRenders: null,
   jobConcurrency: 4,
   features: ['All five stages', 'Unlimited product projects', 'Bring your own API keys', 'Your own infrastructure'],
-  blurb: 'Free and open source. You run it, you bring the keys.',
+  blurb: 'Run it on your own server with your own keys.',
 };
 
 function loadPlans(root: string): Plan[] {
