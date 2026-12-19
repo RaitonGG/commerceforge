@@ -75,7 +75,7 @@ export interface CampaignAdapter {
 
 async function metaCall(ctx: ProviderContext, method: 'GET' | 'POST', path: string, params: Record<string, string>) {
   const token = ctx.credentials?.accessToken;
-  if (!token) throw new ProviderError('missing_credentials', 'Connect a Meta ad account first.', 'meta_ads');
+  if (!token) throw new ProviderError('missing_credentials', 'Meta Ads has no access token saved. Paste it under Integrations → Meta Ads and press Save.', 'meta_ads');
   const version = ctx.credentials?.apiVersion || 'v27.0';
   const body = new URLSearchParams({ ...params, access_token: token });
   const url = `https://graph.facebook.com/${version}/${path}`;
