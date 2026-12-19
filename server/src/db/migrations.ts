@@ -454,4 +454,30 @@ CREATE TABLE oauth_codes (
 ALTER TABLE api_tokens ADD COLUMN client_id TEXT;
 `,
   },
+  {
+    version: 4,
+    name: 'ai_credits',
+    sql: `
+CREATE TABLE credit_balances (
+  org_id TEXT PRIMARY KEY REFERENCES orgs(id) ON DELETE CASCADE,
+  period TEXT,
+  monthly_micro INTEGER NOT NULL DEFAULT 0,
+  topup_micro INTEGER NOT NULL DEFAULT 0,
+  zero_alert INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE credit_ledger (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  org_id TEXT NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  monthly_delta INTEGER NOT NULL DEFAULT 0,
+  topup_delta INTEGER NOT NULL DEFAULT 0,
+  ref TEXT,
+  note TEXT,
+  at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX credit_ledger_ref ON credit_ledger(kind, ref) WHERE ref IS NOT NULL;
+CREATE INDEX credit_ledger_org ON credit_ledger(org_id, at);
+`,
+  },
 ];

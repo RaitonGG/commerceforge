@@ -1,46 +1,67 @@
 {
-  "_comment": "Hosted plans. Edit freely; nothing in the code hardcodes these values. null = unlimited. AI always runs on the customer's own key or local model, so plans carry no AI allowance. monthlyMediaRenders is kept as a dial for operators (null = unlimited). stripePriceId comes from your Stripe dashboard (test mode first).",
+  "_comment": "Hosted plans, priced in euros (CommerceForge is billed from Portugal). Edit freely. null = unlimited. Each plan includes 10% of its price as monthly AI credits for the built-in CommerceForge AI (refilled every month, no rollover); customers can also buy credits that never expire, or use their own AI keys. monthlyAiCredits is an old per-call cap and stays null. stripePriceId comes from your Stripe dashboard (test mode first).",
   "plans": [
     {
       "id": "starter",
       "name": "Starter",
       "priceCents": 2000,
-      "currency": "USD",
+      "currency": "EUR",
       "interval": "month",
       "activeProjects": 5,
       "teamMembers": 2,
       "monthlyAiCredits": null,
       "monthlyMediaRenders": null,
       "jobConcurrency": 2,
-      "features": ["5 active products", "All five stages", "Unlimited video renders", "AI agents over MCP", "2 team members", "Managed hosting and updates"],
+      "features": [
+        "5 active products",
+        "All five stages",
+        "Unlimited video renders",
+        "AI agents over MCP",
+        "2 team members",
+        "Managed hosting and updates"
+      ],
       "blurb": "Test your first products without running a server."
     },
     {
       "id": "growth",
       "name": "Growth",
       "priceCents": 4900,
-      "currency": "USD",
+      "currency": "EUR",
       "interval": "month",
       "activeProjects": null,
       "teamMembers": 5,
       "monthlyAiCredits": null,
       "monthlyMediaRenders": null,
       "jobConcurrency": 4,
-      "features": ["Unlimited active products", "All five stages", "Unlimited video renders", "AI agents over MCP", "5 team members", "4 jobs at once"],
+      "features": [
+        "Unlimited active products",
+        "All five stages",
+        "Unlimited video renders",
+        "AI agents over MCP",
+        "5 team members",
+        "4 jobs at once"
+      ],
       "blurb": "For sellers testing several products every week."
     },
     {
       "id": "scale",
       "name": "Scale",
       "priceCents": 9900,
-      "currency": "USD",
+      "currency": "EUR",
       "interval": "month",
       "activeProjects": null,
       "teamMembers": null,
       "monthlyAiCredits": null,
       "monthlyMediaRenders": null,
       "jobConcurrency": 8,
-      "features": ["Unlimited active products", "All five stages", "Unlimited video renders", "AI agents over MCP", "Unlimited team members", "8 jobs at once"],
+      "features": [
+        "Unlimited active products",
+        "All five stages",
+        "Unlimited video renders",
+        "AI agents over MCP",
+        "Unlimited team members",
+        "8 jobs at once"
+      ],
       "blurb": "For teams and agencies running many stores."
     }
   ]

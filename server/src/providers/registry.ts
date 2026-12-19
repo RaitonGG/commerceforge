@@ -47,10 +47,10 @@ const GET_KEYS: Record<string, NonNullable<ProviderInfo['getKeys']>> = {
     { text: 'After approval, open your app in the developer portal and copy its client key and client secret here.', url: 'https://developers.tiktok.com/apps/', linkLabel: 'Your apps' },
   ] },
   aliexpress: { url: 'https://openservice.aliexpress.com', steps: [
-    { text: 'Join AliExpress Portals, the affiliate program; the developer account needs it.', url: 'https://portals.aliexpress.com', linkLabel: 'AliExpress Portals' },
-    { text: 'Create a developer account on the AliExpress Open Platform and complete your profile (User ID → Profile). AliExpress approves it.', url: 'https://openservice.aliexpress.com', linkLabel: 'Open Platform' },
-    { text: 'In the App Console press Create, choose an affiliate app category, fill in the name, and submit. Then press Apply Online to take the app live.', url: 'https://openservice.aliexpress.com', linkLabel: 'App Console' },
-    { text: 'In the app list open Manage → Basic Information → View, and copy the App Key and App Secret here.' },
+    { text: 'Sign in to AliExpress Portals with your AliExpress account. The Open Platform only gives search keys to Portals accounts.', url: 'https://portals.aliexpress.com', linkLabel: 'AliExpress Portals' },
+    { text: 'Open the AliExpress Open Platform, register as a developer with the same account, and fill in your profile (User ID → Profile). AliExpress reviews it, usually within a few days.', url: 'https://openservice.aliexpress.com', linkLabel: 'Open Platform' },
+    { text: 'In the App Console press Create, pick the category “Affiliates API”, give the app a name and submit. When it is approved, press Apply Online.', url: 'https://openservice.aliexpress.com', linkLabel: 'App Console' },
+    { text: 'In the app list open Manage → Basic Information → View. Copy the App Key into Search key and the App Secret into Search secret, then press Save and Test connection.' },
   ] },
   shopify: { url: 'https://dev.shopify.com/dashboard/', steps: [
     { text: 'Open the Shopify Dev Dashboard with the account that owns your store. For a free test store, create one there under Stores.', url: 'https://dev.shopify.com/dashboard/', linkLabel: 'Dev Dashboard' },

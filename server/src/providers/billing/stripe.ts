@@ -45,6 +45,23 @@ export async function createCheckout(ctx: ProviderContext, secretKey: string, o:
   return { id: s.id as string, url: s.url as string };
 }
 
+/** One-off payment in euros for AI credits. The webhook adds the credit once the payment is confirmed. */
+export async function createTopupCheckout(ctx: ProviderContext, secretKey: string, o: { orgId: string; amountCents: number; customerEmail: string; successUrl: string; cancelUrl: string; customer?: string | null }) {
+  const params: Record<string, string> = {
+    mode: 'payment', 'line_items[0][quantity]': '1',
+    'line_items[0][price_data][currency]': 'eur',
+    'line_items[0][price_data][unit_amount]': String(o.amountCents),
+    'line_items[0][price_data][product_data][name]': 'CommerceForge AI credits',
+    'line_items[0][price_data][product_data][description]': `€${(o.amountCents / 100).toFixed(2)} of AI credits. They never expire.`,
+    success_url: o.successUrl, cancel_url: o.cancelUrl, client_reference_id: o.orgId,
+    'metadata[org_id]': o.orgId, 'metadata[type]': 'credit_topup', 'metadata[amount_cents]': String(o.amountCents),
+    'payment_intent_data[metadata][org_id]': o.orgId, 'payment_intent_data[metadata][type]': 'credit_topup',
+  };
+  if (o.customer) params.customer = o.customer; else { params.customer_email = o.customerEmail; params.customer_creation = 'always'; }
+  const s = await stripePost(ctx, secretKey, 'checkout/sessions', params);
+  return { id: s.id as string, url: s.url as string };
+}
+
 export async function createPortal(ctx: ProviderContext, secretKey: string, customer: string, returnUrl: string) {
   const s = await stripePost(ctx, secretKey, 'billing_portal/sessions', { customer, return_url: returnUrl });
   return { url: s.url as string };

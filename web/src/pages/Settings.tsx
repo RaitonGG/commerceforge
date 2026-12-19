@@ -7,16 +7,18 @@ import { PageHead } from '../components/Shell';
 import { Button, Badge, Notice, PageLoading, ErrorState, TextField, Switch, Dialog, useErrorToast, useToast } from '../components/ui';
 import { useSession } from '../lib/session';
 import { ago } from '../lib/format';
+import { CreditsPanel, useCredits, euros } from '../components/credits';
 
 const TABS = [
-  { id: 'account', label: 'Account' }, { id: 'workspace', label: 'Workspace' }, { id: 'ai', label: 'AI models' }, { id: 'members', label: 'Members' }, { id: 'agents', label: 'Agents (MCP)' },
+  { id: 'account', label: 'Account' }, { id: 'workspace', label: 'Workspace' }, { id: 'ai', label: 'AI models' }, { id: 'credits', label: 'AI credits', credits: true }, { id: 'members', label: 'Members' }, { id: 'agents', label: 'Agents (MCP)' },
   { id: 'data', label: 'Data and activity' }, { id: 'affiliates', label: 'Referral programs', admin: true }, { id: 'instance', label: 'Instance', admin: true },
 ];
 
 export default function Settings() {
   const { tab = 'workspace' } = useParams();
   const { me } = useSession();
-  const tabs = TABS.filter(t => !t.admin || me.user?.isInstanceAdmin);
+  const credits = useCredits();
+  const tabs = TABS.filter(t => (!t.admin || me.user?.isInstanceAdmin) && (!('credits' in t) || credits.data?.enforced));
   const q = useQuery({ queryKey: ['settings'], queryFn: () => get('/api/settings') });
   return (
     <>
@@ -27,6 +29,7 @@ export default function Settings() {
           {tab === 'account' && <Account />}
           {tab === 'workspace' && <Workspace s={q.data} />}
           {tab === 'ai' && <Ai s={q.data} />}
+          {tab === 'credits' && <CreditsPanel />}
           {tab === 'members' && <Members />}
           {tab === 'agents' && <Agents />}
           {tab === 'data' && <Data />}
@@ -85,7 +88,9 @@ function Ai({ s }: { s: any }) {
   if (ints.isError) return <ErrorState error={ints.error} retry={() => ints.refetch()} />;
   const byId = Object.fromEntries((ints.data.connections ?? []).map((c: any) => [c.info.id, c]));
   const order = ['openrouter', 'anthropic', 'openai', 'gemini', 'ollama', 'openai_compatible'];
-  const providers = s.aiProviders.map((p: any) => ({ ...p, c: byId[p.id] })).filter((p: any) => p.c).sort((a: any, b: any) => (order.indexOf(a.id) + 99) % 99 - (order.indexOf(b.id) + 99) % 99);
+  const managed = byId.commerceforge;
+  const usingManaged = !!managed && (ai.defaultProvider ?? 'commerceforge') === 'commerceforge';
+  const providers = s.aiProviders.map((p: any) => ({ ...p, c: byId[p.id] })).filter((p: any) => p.c && p.id !== 'commerceforge').sort((a: any, b: any) => (order.indexOf(a.id) + 99) % 99 - (order.indexOf(b.id) + 99) % 99);
   return (
     <div className="stack lg">
       <section className="card ai-hero">
@@ -94,11 +99,13 @@ function Ai({ s }: { s: any }) {
             <Switch id="ai-consent" checked={ai.sendProjectData} onChange={v => save.mutate({ sendProjectData: v }, { onSuccess: () => toast({ text: v ? 'AI drafting is on' : 'AI drafting is off: templates only' }) })} label="Let AI write drafts with your project data" />
             <div className="stack" style={{ gap: 4 }}>
               <b>Let AI write drafts with your project data</b>
-              <span className="small muted">AI runs on your own account, so you pay the AI provider directly, usually cents per store or ad. The product, supplier facts, prices and saved reference ads are sent to the model you choose. Credentials and payment data never are. When this is off, CommerceForge writes complete drafts with built-in templates and nothing leaves your server.</span>
+              <span className="small muted">{managed ? 'CommerceForge AI writes with your AI credits, or connect your own AI account below and pay that provider directly.' : 'AI runs on your own account, so you pay the AI provider directly, usually cents per store or ad.'} The product, supplier facts, prices and saved reference ads are sent to the model you choose. Credentials and payment data never are. When this is off, CommerceForge writes complete drafts with built-in templates and nothing leaves your server.</span>
             </div>
           </div>
         </div>
       </section>
+
+      {managed && <ManagedAiCard active={usingManaged} model={ai.defaultModel} onPick={(id: string) => save.mutate({ defaultProvider: 'commerceforge', defaultModel: id }, { onSuccess: () => toast({ text: 'Model saved' }) })} />}
 
       <section className="card">
         <div className="card-head"><h3>Use ChatGPT or Claude with your subscription</h3></div>
@@ -112,6 +119,29 @@ function Ai({ s }: { s: any }) {
         {providers.map((p: any) => <AiProviderCard key={p.id} p={p} isDefault={ai.defaultProvider === p.id} onDefault={() => save.mutate({ defaultProvider: p.id, defaultModel: null }, { onSuccess: () => toast({ text: `${p.name} is now the default` }) })} onClearDefault={() => save.mutate({ defaultProvider: null, defaultModel: null })} />)}
       </div>
     </div>
+  );
+}
+
+function ManagedAiCard({ active, model, onPick }: { active: boolean; model: string | null; onPick: (id: string) => void }) {
+  const credits = useCredits();
+  const models = credits.data?.models ?? [];
+  const chosen = active ? (models.find(m => m.id === model)?.id ?? models[0]?.id) : null;
+  return (
+    <section className={`card ai-card ${active ? 'is-default' : ''}`}>
+      <div className="ai-card-head">
+        <div className="ai-logo" style={{ background: 'var(--primary)' }} aria-hidden>C</div>
+        <div className="grow" style={{ minWidth: 0 }}><b>CommerceForge AI</b><div className="small muted">Built in. Nothing to set up.</div></div>
+        {active ? <Badge tone="primary">Default</Badge> : <Badge tone="info">Available</Badge>}
+      </div>
+      <div className="stack sm" role="radiogroup" aria-label="CommerceForge AI model">
+        {models.map(m => (
+          <button key={m.id} type="button" role="radio" aria-checked={chosen === m.id} className={`model-option ${chosen === m.id ? 'on' : ''}`} onClick={() => onPick(m.id)}>
+            <b>{m.name}</b><span className="small muted">{m.blurb}</span>
+          </button>
+        ))}
+      </div>
+      {credits.data?.enforced && <div className="row between small"><span className="muted">Uses your AI credits</span><NavLink to="/settings/credits">{euros(credits.data.totalMicro)} left</NavLink></div>}
+    </section>
   );
 }
 

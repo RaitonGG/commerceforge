@@ -1,3 +1,4 @@
+import { commerceforgeAi } from './managed.js';
 import { classifyHttp, ProviderError, type AiProvider, type ProviderInfo, type ProviderContext, type AiRequest } from '../types.js';
 
 /**
@@ -133,8 +134,8 @@ function cleanBase(raw: string) {
 export const ollama = openAiLike('ollama', 'Ollama (local)', 'http://localhost:11434/v1', 'https://docs.ollama.com/api/openai-compatibility', 'llama3.1', { keyOptional: true, summary: 'Local models through Ollama’s OpenAI-compatible API.', costs: 'Free to call; runs on your hardware.' });
 
 export const gemini: AiProvider = {
-  info: base({ id: 'gemini', name: 'Google Gemini', summary: 'Gemini models via the Gemini API generateContent endpoint.', docsUrl: 'https://ai.google.dev/api/generate-content', credentials: [{ key: 'apiKey', label: 'API key', secret: true }, { key: 'model', label: 'Default model', secret: false, optional: true, placeholder: 'gemini-2.5-flash' }], costs: 'Billed by Google per token; free tier limits apply.' }),
-  defaultModel: 'gemini-2.5-flash',
+  info: base({ id: 'gemini', name: 'Google Gemini', summary: 'Gemini models via the Gemini API generateContent endpoint.', docsUrl: 'https://ai.google.dev/api/generate-content', credentials: [{ key: 'apiKey', label: 'API key', secret: true }, { key: 'model', label: 'Default model', secret: false, optional: true, placeholder: 'gemini-3.5-flash-lite' }], costs: 'Billed by Google per token; free tier limits apply.' }),
+  defaultModel: 'gemini-3.5-flash-lite',
   async complete(ctx, model, req) {
     const key = need(ctx, 'Gemini', 'apiKey');
     const data = await postJson(ctx, 'Gemini', `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'x-goog-api-key': key }, {
@@ -156,7 +157,7 @@ export const gemini: AiProvider = {
 
 export const openrouter = openAiLike('openrouter', 'OpenRouter', 'https://openrouter.ai/api/v1', 'https://openrouter.ai/docs/quickstart', 'openrouter/auto', { summary: 'Hundreds of models (Claude, GPT, Gemini, Llama and more) through one OpenRouter account. Connect by signing in, no key to copy.', costs: 'Billed by OpenRouter to your own account per token; the price depends on the model you pick.' });
 
-export const AI_PROVIDERS: AiProvider[] = [anthropic, openai, gemini, openrouter, ollama, openaiCompatible];
+export const AI_PROVIDERS: AiProvider[] = [commerceforgeAi, anthropic, openai, gemini, openrouter, ollama, openaiCompatible];
 export const aiProvider = (id: string) => AI_PROVIDERS.find(p => p.info.id === id);
 
 /** Indicative list prices per million tokens in USD, for cost estimates only. Edit as prices change. */
@@ -164,5 +165,5 @@ export const PRICE_PER_MTOK: Record<string, { input: number; output: number }> =
   'claude-sonnet-5-5': { input: 3, output: 15 },
   'claude-haiku-5-5': { input: 1, output: 5 },
   'gpt-5-mini': { input: 0.25, output: 2 },
-  'gemini-2.5-flash': { input: 0.3, output: 2.5 },
+  'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
 };

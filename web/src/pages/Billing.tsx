@@ -64,11 +64,12 @@ function UsageStat({ label, value, max }: { label: string; value: number; max: n
 }
 
 function PlanCard({ plan, current, highlight, action, extra }: { plan: any; current?: boolean; highlight?: boolean; action: React.ReactNode; extra?: string[] }) {
-  const features: string[] = extra ?? plan.features ?? [];
+  // Every paid plan includes 10% of its price as monthly AI credits (server/src/core/credits.ts).
+  const features: string[] = extra ?? [...(plan.priceCents > 0 ? [`${money(Math.round(plan.priceCents * 0.1), plan.currency)} of AI credits every month`] : []), ...(plan.features ?? [])];
   return (
     <article className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 14, border: current || highlight ? '1.5px solid var(--primary)' : undefined }}>
       <div className="stack" style={{ gap: 4 }}><b style={{ font: 'var(--t-title-m)' }}>{plan.name}</b><span className="small muted">{plan.blurb}</span></div>
-      <div className="row" style={{ alignItems: 'baseline', gap: 4 }}><span className="num" style={{ font: 'var(--t-headline)', letterSpacing: '-0.02em' }}>{plan.priceCents === 0 ? '$0' : money(plan.priceCents, plan.currency).replace(/\.00$/, '')}</span><span className="muted small">{plan.priceCents === 0 ? 'no subscription' : `/ ${plan.interval}`}</span></div>
+      <div className="row" style={{ alignItems: 'baseline', gap: 4 }}><span className="num" style={{ font: 'var(--t-headline)', letterSpacing: '-0.02em' }}>{plan.priceCents === 0 ? money(0, plan.currency ?? 'EUR', { whole: true }) : money(plan.priceCents, plan.currency).replace(/\.00$/, '')}</span><span className="muted small">{plan.priceCents === 0 ? 'no subscription' : `/ ${plan.interval}`}</span></div>
       <ul className="checklist small" style={{ flex: 1 }}>{features.map(f => <li key={f}><Check size={16} className="qa-ok" aria-hidden />{f}</li>)}</ul>
       {action}
     </article>

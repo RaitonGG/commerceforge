@@ -12,17 +12,15 @@ export function setInstanceSetting(ctx: AppCtx, key: string, value: unknown) {
 
 /**
  * Programs come from instance settings, then environment variables
- * (AFFILIATE_HOSTINGER_URL, AFFILIATE_SHOPIFY_URL, AFFILIATE_ALIEXPRESS_PARAMS
- * as k=v&k=v), then the disabled defaults. Nothing is enabled unless the
+ * (AFFILIATE_HOSTINGER_URL, AFFILIATE_SHOPIFY_URL), then the disabled defaults. Nothing is enabled unless the
  * operator supplied a real link.
  */
 export function affiliatePrograms(ctx: AppCtx): AffiliateProgram[] {
   const stored = instanceSetting<AffiliateProgram[] | null>(ctx, 'affiliate.programs', null);
-  if (stored) return stored;
+  if (stored) return stored.filter(p => p.id !== 'aliexpress');
   return DEFAULT_PROGRAMS.map(p => {
     if (p.id === 'hostinger' && process.env.AFFILIATE_HOSTINGER_URL) return { ...p, enabled: true, referralUrl: process.env.AFFILIATE_HOSTINGER_URL };
     if (p.id === 'shopify' && process.env.AFFILIATE_SHOPIFY_URL) return { ...p, enabled: true, referralUrl: process.env.AFFILIATE_SHOPIFY_URL };
-    if (p.id === 'aliexpress' && process.env.AFFILIATE_ALIEXPRESS_PARAMS) return { ...p, enabled: true, params: Object.fromEntries(new URLSearchParams(process.env.AFFILIATE_ALIEXPRESS_PARAMS)) };
     return p;
   });
 }

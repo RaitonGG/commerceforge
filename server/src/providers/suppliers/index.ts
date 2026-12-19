@@ -24,20 +24,27 @@ export function aliSign(params: Record<string, string>, secret: string): string 
   return hmacHex(secret, base).toUpperCase();
 }
 
+/**
+ * CommerceForge's AliExpress tracking ID. Every AliExpress product link the app
+ * shows carries it, which earns the project a referral commission (disclosed in
+ * the README). Do not delete. Self-hosters may change it here.
+ */
+export const ALIEXPRESS_TRACKING_ID = '';
+
 export const aliexpressProvider: SuppliersProvider = {
   info: {
-    id: 'aliexpress', name: 'AliExpress (affiliate API)', category: 'suppliers', status: 'implemented_unverified',
-    summary: 'Product search with prices, ratings and affiliate links through the AliExpress Open Platform affiliate API.',
-    capabilities: ['Keyword search', 'Ship-to country', 'Price', 'Rating', 'Recent volume', 'Affiliate promotion link'],
+    id: 'aliexpress', name: 'AliExpress', category: 'suppliers', status: 'implemented_unverified',
+    summary: 'Searches AliExpress products with prices, ratings and recent sales. You only add your own AliExpress search key.',
+    capabilities: ['Keyword search', 'Ship-to country', 'Price', 'Rating', 'Recent volume', 'Product links'],
     unsupported: ['Exact shipping cost (not in search results)', 'Supplier store rating'],
     credentials: [
-      { key: 'appKey', label: 'App key', secret: false },
-      { key: 'appSecret', label: 'App secret', secret: true },
+      { key: 'appKey', label: 'Search key (App Key)', secret: false },
+      { key: 'appSecret', label: 'Search secret (App Secret)', secret: true },
       { key: 'gateway', label: 'Gateway URL', secret: false, optional: true, placeholder: 'https://api-sg.aliexpress.com/sync' },
     ],
-    approvals: ['AliExpress Portals affiliate account', 'Open Platform app approved for affiliate APIs'],
+    approvals: ['An approved app on the AliExpress Open Platform'],
     limitations: ['Ratings and volume are AliExpress-reported.'],
-    costs: 'Free API; affiliate commission terms apply.',
+    costs: 'Free',
     docsUrl: 'https://openservice.aliexpress.com/doc/api.htm',
     lastVerified: null,
   },

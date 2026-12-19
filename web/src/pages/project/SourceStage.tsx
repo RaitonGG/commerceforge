@@ -50,7 +50,7 @@ export default function SourceStage({ project: p }: { project: any }) {
   const primary = d?.offers.find((o: any) => o.role === 'primary');
   return (
     <div>
-      <StageIntro title="Source" text={`Supplier offers matched against “${p.product.name}”. Ranking uses match, landed cost, delivery and ratings only — never affiliate status.`} stale={stage.stale}
+      <StageIntro title="Source" text={`Supplier offers matched against “${p.product.name}”. Ranking uses match, landed cost, delivery and ratings.`} stale={stage.stale}
         actions={primary && d?.economics && !d.economics.result.missing.length ? <Button variant="filled" icon={<ArrowRight size={18} />} onClick={() => nav(`/projects/${p.id}/build`)}>Continue to Build</Button> : undefined} />
       <div className="split source-split">
         <div className="stack lg">
@@ -81,7 +81,7 @@ export default function SourceStage({ project: p }: { project: any }) {
                             <span className="row" style={{ gap: 6 }}><span className="muted num small">#{i + 1}</span><b className="clamp2" style={{ maxWidth: 230 }}>{o.offer.title}</b></span>
                             <span className="small muted row wrap" style={{ gap: 6 }}>{o.offer.supplierName ?? 'Supplier not named'}{o.offer.rating !== null && <span className="row" style={{ gap: 3 }}><Star size={12} aria-hidden />{o.offer.rating.toFixed(1)} ({num(o.offer.reviews)})</span>}{o.isSample && !p.isSample && <SampleBadge />}
                               {o.link?.url && !o.isSample && <a href={o.link.url} target="_blank" rel="noreferrer noopener sponsored" className="row" style={{ gap: 2 }}>Open <ExternalLink size={12} /></a>}
-                              {o.link?.affiliate && <Badge tone="outline" title={o.link.disclosure}>Affiliate link</Badge>}</span>
+</span>
                           </div>
                         </div>
                       </td>
@@ -98,7 +98,6 @@ export default function SourceStage({ project: p }: { project: any }) {
                   ))}
                 </tbody>
               </table>
-              {d.affiliateDisclosures.length > 0 && <div className="small muted" style={{ padding: '12px 16px', borderTop: '1px solid var(--outline-variant)' }}>{d.affiliateDisclosures.join(' ')}</div>}
             </section>
           )}
           {primary?.match.conflicts.length > 0 && <Notice tone="warning" title="Check this match.">{primary.match.conflicts.join(' ')}</Notice>}

@@ -181,7 +181,11 @@ export function ToastHost({ children }: { children: ReactNode }) {
 export const useToast = () => useContext(ToastCtx);
 export function useErrorToast() {
   const toast = useToast();
-  return (e: unknown) => toast({ text: e instanceof Error ? e.message : String(e), tone: 'error' });
+  return (e: unknown) => {
+    // Out of AI credits: the credits dialog takes over (components/credits.tsx).
+    if ((e as { code?: string })?.code === 'credits_exhausted') { window.dispatchEvent(new Event('cf:credits-out')); return; }
+    toast({ text: e instanceof Error ? e.message : String(e), tone: 'error' });
+  };
 }
 
 /* ---------- Segmented ---------- */

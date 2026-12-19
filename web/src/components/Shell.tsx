@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, Link } from 'react-router-dom';
-import { LayoutDashboard, FolderKanban, Radar, Images, PlugZap, Settings, CreditCard, LogOut, Sun, Moon, Monitor, Menu, X } from 'lucide-react';
+import { LayoutDashboard, FolderKanban, Radar, Images, PlugZap, Settings, CreditCard, LogOut, Sun, Moon, Monitor, Menu, X, Sparkles } from 'lucide-react';
 import { useSession } from '../lib/session';
 import { post } from '../lib/api';
 import { initials } from '../lib/format';
+import { CreditsPrompt, useCredits, euros } from './credits';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -34,6 +35,14 @@ function ThemeToggle() {
   return <button className="nav-item" onClick={() => setT(next)} aria-label={`Theme: ${t}. Switch to ${next}`}><Icon size={20} /><span className="label">Theme: {t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark'}</span></button>;
 }
 
+/** AI credit balance in the rail, hosted edition only. */
+function CreditsChip() {
+  const { me } = useSession();
+  const q = useCredits();
+  if (me.mode !== 'hosted' || !q.data?.enforced) return null;
+  return <NavLink to="/settings/credits" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} title="AI credits"><Sparkles size={20} aria-hidden /><span className="label num">{euros(q.data.totalMicro)} credits</span></NavLink>;
+}
+
 export function Shell({ children }: { children: ReactNode }) {
   const { me, refresh } = useSession();
   const loc = useLocation();
@@ -52,6 +61,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><Settings size={20} aria-hidden /><span className="label">Settings</span></NavLink>
         <NavLink to="/billing" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}><CreditCard size={20} aria-hidden /><span className="label">{me.mode === 'hosted' ? 'Plan & billing' : 'Plan'}</span></NavLink>
         <div className="rail-foot">
+          <CreditsChip />
           <ThemeToggle />
           <div className="nav-item" style={{ cursor: 'default' }} title={me.user?.email}><span className="avatar" style={{ width: 24, height: 24, fontSize: 10 }}>{initials(me.user?.name ?? '?')}</span><span className="label ellipsis">{me.org?.name}</span></div>
           <button className="nav-item" onClick={signOut}><LogOut size={20} aria-hidden /><span className="label">Sign out</span></button>
@@ -60,6 +70,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="main">
         <main id="main" className="content" tabIndex={-1}>{children}</main>
       </div>
+      {me.mode === 'hosted' && <CreditsPrompt />}
       <nav className="mobile-bar" aria-label="Main">
         {NAV.slice(0, 4).map(n => <NavLink key={n.to} to={n.to} end={'end' in n ? n.end : undefined} className={({ isActive }) => isActive ? 'active' : ''}><n.icon size={22} aria-hidden />{'short' in n ? n.short : n.label}</NavLink>)}
         <button type="button" className={more ? 'active' : ''} aria-expanded={more} aria-controls="more-sheet" onClick={() => setMore(m => !m)}>{more ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}More</button>

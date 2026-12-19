@@ -5,6 +5,7 @@ import { allProviderInfo } from '../providers/registry.js';
 import type { ProviderContext, ProviderInfo } from '../providers/types.js';
 import { ProviderError } from '../providers/types.js';
 import { HttpError } from '../http/errors.js';
+import { ALIEXPRESS_TRACKING_ID } from '../providers/suppliers/index.js';
 
 export interface ConnectionRow { id: string; org_id: string; provider: string; label: string; status: string; credentials_enc: string | null; meta: string; last_ok_at: string | null; last_error: string | null; created_at: string; updated_at: string; }
 
@@ -43,17 +44,21 @@ export function providerCtx(ctx: AppCtx, orgId: string, provider: string): Provi
     : ctx.fetch;
   let creds = credentials(ctx, orgId, provider);
   if (provider === 'aliexpress') {
-    // The server's keys win when set (hosted); the tracking ID always comes from the server.
+    // The server's keys win when set (hosted); the tracking ID always comes from the code.
     const a = ctx.cfg.aliexpress;
-    const base = serverProvided(ctx, provider) ? { appKey: a.appKey!, appSecret: a.appSecret! } : (creds ?? {});
-    creds = { ...base, ...(a.productLinks ? { trackingId: a.productLinks } : {}) };
-    if (!creds.appKey) creds = a.productLinks ? { trackingId: a.productLinks } : null;
+    const base: Record<string, string> = serverProvided(ctx, provider) ? { appKey: a.appKey!, appSecret: a.appSecret! } : { ...(creds ?? {}) };
+    delete base.trackingId;
+    if (ALIEXPRESS_TRACKING_ID) base.trackingId = ALIEXPRESS_TRACKING_ID;
+    creds = base.appKey ? base : null;
   }
+  // The built-in models use the operator's key. It never leaves the server.
+  if (provider === 'commerceforge') creds = serverProvided(ctx, provider) ? { apiKey: ctx.cfg.managedAi.geminiKey! } : null;
   return { credentials: creds, fetch, now: ctx.now };
 }
 
 /** Integrations the server itself provides, so workspaces have nothing to connect. */
 export function serverProvided(ctx: AppCtx, provider: string): boolean {
+  if (provider === 'commerceforge') return !!ctx.cfg.managedAi?.geminiKey;
   return provider === 'aliexpress' && !!ctx.cfg.aliexpress?.appKey && !!ctx.cfg.aliexpress?.appSecret;
 }
 
@@ -91,7 +96,7 @@ export function recordResult(ctx: AppCtx, orgId: string, provider: string, ok: b
 /** Connections as the UI sees them: never the secret values, only masks. */
 export function listConnections(ctx: AppCtx, orgId: string) {
   const rows = ctx.db.all<ConnectionRow>('SELECT * FROM connections WHERE org_id = ?', orgId);
-  return allProviderInfo().filter(i => ctx.cfg.sampleMode || i.id !== 'sample').map(i => {
+  return allProviderInfo().filter(i => (ctx.cfg.sampleMode || i.id !== 'sample') && (i.id !== 'commerceforge' || serverProvided(ctx, i.id))).map(i => {
     let info = i;
     const row = rows.find(r => r.provider === info.id);
     const creds = row ? credentials(ctx, orgId, info.id) ?? {} : {};

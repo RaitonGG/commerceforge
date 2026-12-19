@@ -64,7 +64,7 @@ export function offersView(ctx: AppCtx, p: ProjectRow) {
   const sel = selection(ctx, p.id);
   return ranked.map(i => {
     const promo = (i.offer as SupplierOffer & { promotionLink?: string }).promotionLink;
-    const link = promo ? { url: promo, affiliate: true, disclosure: programs.find(x => x.id === 'aliexpress')?.disclosure } : affiliateLink(programs, i.offer.url);
+    const link = promo ? { url: promo, affiliate: false } : affiliateLink(programs, i.offer.url);
     const landed = i.offer.priceCents !== null ? i.offer.priceCents + (i.offer.shippingCents ?? 0) : null;
     return { ...i, landedCents: i.offer.shippingCents === null ? null : landed, link, role: sel?.primary_offer_id === i.id ? 'primary' : sel?.backup_offer_id === i.id ? 'backup' : null };
   });

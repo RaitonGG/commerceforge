@@ -7,6 +7,7 @@ import { verifyStripeSignature, createCheckout, createPortal } from '../provider
 import { requireRole } from '../http/auth.js';
 import { HttpError } from '../http/errors.js';
 import { audit } from '../services/audit.js';
+import { addTopup } from '../services/credits.js';
 import { providerErrorToHttp } from '../services/connections.js';
 import { SELF_HOSTED_PLAN } from '../config.js';
 
@@ -37,6 +38,18 @@ function applyStripeEvent(ctx: AppCtx, event: { id: string; type: string; data: 
   const orgId: string | undefined = o.metadata?.org_id ?? o.client_reference_id;
   const planId: string | undefined = o.metadata?.plan_id;
   if (!orgId || !ctx.db.get('SELECT 1 FROM orgs WHERE id = ?', orgId)) return { ignored: 'no org' };
+  // AI credit top-up: credited once, and only when Stripe reports the payment as paid.
+  if (o.metadata?.type === 'credit_topup') {
+    if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') && o.payment_status === 'paid') {
+      const cents = Number(o.amount_total ?? o.metadata?.amount_cents);
+      if (!Number.isInteger(cents) || cents <= 0) return { ignored: 'no amount' };
+      if (String(o.currency ?? 'eur').toLowerCase() !== 'eur') return { ignored: 'not euros' };
+      const added = addTopup(ctx, orgId, cents, String(o.id));
+      audit(ctx, { orgId, action: 'billing.credit_topup', meta: { cents, added } });
+      return { ok: true, credited: added };
+    }
+    return { ignored: 'topup not paid' };
+  }
   if (event.type === 'checkout.session.completed' && planId) {
     applySubscription(ctx, { orgId, planId, status: 'active', customer: o.customer ?? null, subscription: o.subscription ?? null });
   } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.created') {

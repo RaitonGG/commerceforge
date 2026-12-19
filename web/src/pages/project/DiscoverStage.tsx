@@ -30,6 +30,7 @@ export default function DiscoverStage({ project: p }: { project: any }) {
       {browsing ? (
         <div className="stack">
           {p.product && <Notice tone="info" action={<Button size="sm" variant="text" onClick={() => setBrowsing(false)}>Keep current</Button>}>Choosing another group replaces the product and reference ads. Supplier, store and creative work stays, and is marked for review.</Notice>}
+          {!p.product && !p.isSample && <Notice tone="neutral" title="Already know your product?" action={<Button size="sm" variant="tonal" icon={<Pencil size={14} />} onClick={() => setEditing(true)}>Enter it yourself</Button>}>Type its name and keywords and go straight to suppliers. You can attach ads from the libraries later.</Notice>}
           <DiscoverBrowser sampleOnly={p.isSample} excludeSample={!p.isSample} onUseGroup={g => select.mutate(g)} useLabel={select.isPending ? 'Saving…' : 'Use for this project'} />
         </div>
       ) : (
@@ -56,20 +57,20 @@ export default function DiscoverStage({ project: p }: { project: any }) {
         </div>
       )}
       {openAd && <AdDrawer id={openAd} onClose={() => setOpenAd(null)} />}
-      {editing && <EditProduct p={p} onClose={() => setEditing(false)} />}
+      {editing && <EditProduct p={p} onClose={() => setEditing(false)} onSaved={() => setBrowsing(false)} />}
     </div>
   );
 }
 
-function EditProduct({ p, onClose }: { p: any; onClose: () => void }) {
+function EditProduct({ p, onClose, onSaved }: { p: any; onClose: () => void; onSaved?: () => void }) {
   const [name, setName] = useState(p.product?.name ?? '');
   const [keywords, setKeywords] = useState((p.product?.keywords ?? []).join(', '));
   const [attributes, setAttributes] = useState((p.product?.attributes ?? []).join(', '));
   const qc = useQueryClient();
   const onError = useErrorToast();
-  const m = useMutation({ mutationFn: () => put(`/api/projects/${p.id}/product`, { name, keywords: keywords.split(',').map((s: string) => s.trim()).filter(Boolean), attributes: attributes.split(',').map((s: string) => s.trim()).filter(Boolean) }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['project', p.id] }); onClose(); }, onError });
+  const m = useMutation({ mutationFn: () => put(`/api/projects/${p.id}/product`, { name, keywords: keywords.split(',').map((s: string) => s.trim()).filter(Boolean), attributes: attributes.split(',').map((s: string) => s.trim()).filter(Boolean) }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['project', p.id] }); onSaved?.(); onClose(); }, onError });
   return (
-    <Dialog title="Edit product" onClose={onClose} actions={<><Button variant="text" onClick={onClose}>Cancel</Button><Button variant="filled" loading={m.isPending} disabled={!name.trim()} onClick={() => m.mutate()}>Save</Button></>}>
+    <Dialog title={p.product ? 'Edit product' : 'Your product'} onClose={onClose} actions={<><Button variant="text" onClick={onClose}>Cancel</Button><Button variant="filled" loading={m.isPending} disabled={!name.trim()} onClick={() => m.mutate()}>Save</Button></>}>
       <div className="stack">
         <TextField label="Product name" value={name} onChange={e => setName(e.target.value)} />
         <TextField label="Keywords" hint="Comma separated. Used to match suppliers." value={keywords} onChange={e => setKeywords(e.target.value)} />

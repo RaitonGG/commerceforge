@@ -6,6 +6,8 @@ import { ProviderError } from '../providers/types.js';
 import { providerCtx, isConnected } from './connections.js';
 import { jsonSchema } from '../generators/schemas.js';
 import { recordUsage, checkAiAllowance } from './billing.js';
+import { requireCredits, chargeUsage, managedAiAvailable } from './credits.js';
+import { managedCostUsd } from '../providers/ai/managed.js';
 
 /**
  * Provider-independent structured generation. Each feature can use its own
@@ -29,7 +31,8 @@ export function resolveAi(ctx: AppCtx, orgId: string, feature: AiFeature): { pro
   const s = aiSettings(ctx, orgId);
   if (!s.sendProjectData) return null; // the user has not consented to sending project data to an AI provider
   const f = s.features[feature];
-  const providerId = f?.provider ?? s.defaultProvider;
+  // With nothing chosen, the built-in CommerceForge AI is used where this server offers it.
+  const providerId = f?.provider ?? s.defaultProvider ?? (managedAiAvailable(ctx) ? 'commerceforge' : null);
   if (!providerId) return null;
   const p = aiProvider(providerId);
   if (!p || !isConnected(ctx, orgId, providerId)) return null;
@@ -56,6 +59,8 @@ export async function generateStructured<T>(ctx: AppCtx, o: { orgId: string; pro
   const target = resolveAi(ctx, o.orgId, o.feature);
   if (!target) throw new ProviderError('missing_credentials', 'No AI provider is configured for this feature.', 'ai');
   checkAiAllowance(ctx, o.orgId, 1);
+  const managed = target.provider === 'commerceforge';
+  if (managed) requireCredits(ctx, o.orgId);
   const provider = aiProvider(target.provider)!;
   const pctx = providerCtx(ctx, o.orgId, target.provider);
   let prompt = o.prompt;
@@ -65,7 +70,10 @@ export async function generateStructured<T>(ctx: AppCtx, o: { orgId: string; pro
     try {
       const r = await provider.complete(pctx, target.model, { system: SYSTEM_GUARD, prompt, schemaName: o.schemaName, jsonSchema: jsonSchema(o.schema), maxTokens: o.maxTokens });
       const price = PRICE_PER_MTOK[r.model] ?? PRICE_PER_MTOK[target.model];
-      const cost = price && r.inputTokens !== null && r.outputTokens !== null ? Math.round(r.inputTokens * price.input + r.outputTokens * price.output) : null;
+      const managedUsd = managed ? managedCostUsd(r.model, r.inputTokens, r.outputTokens) : null;
+      const cost = managed ? (managedUsd === null ? null : Math.round(managedUsd * 1_000_000))
+        : price && r.inputTokens !== null && r.outputTokens !== null ? Math.round(r.inputTokens * price.input + r.outputTokens * price.output) : null;
+      if (managed) chargeUsage(ctx, o.orgId, managedUsd, `${o.feature} · ${r.model}`);
       let parsed: unknown;
       try { parsed = JSON.parse(r.text.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch { throw new Error('The model returned text that is not JSON.'); }
       const result = o.schema.safeParse(parsed);

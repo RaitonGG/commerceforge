@@ -26,6 +26,7 @@ import { registerLaunchRoutes } from './routes/launch.js';
 import { registerAssetRoutes } from './routes/assets.js';
 import { registerIntegrationRoutes } from './routes/integrations.js';
 import { registerBillingRoutes } from './routes/billing.js';
+import { registerCreditRoutes } from './routes/credits.js';
 import { registerMiscRoutes } from './routes/misc.js';
 
 /** Routes reachable without a session. Everything else under /api needs one. */
@@ -120,6 +121,7 @@ export async function buildApp(ctx: AppCtx, opts: { logger?: boolean } = {}): Pr
   registerAssetRoutes(app, ctx);
   registerIntegrationRoutes(app, ctx);
   registerBillingRoutes(app, ctx);
+  registerCreditRoutes(app, ctx);
   const oauth = registerOAuth(app, ctx);
   registerMcp(app, ctx, routes, oauth.resourceMetadataUrl);
   app.decorate('cfRoutes', routes);

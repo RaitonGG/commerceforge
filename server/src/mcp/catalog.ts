@@ -39,6 +39,10 @@ export const DESCRIPTIONS: Record<string, string> = {
   'GET /api/billing': 'Plan, limits, usage this month and subscription state.',
   'POST /api/billing/checkout': 'Start a Stripe Checkout for a plan (hosted mode). Body: {"planId": "growth"}. Returns a URL a person opens to pay.',
   'POST /api/billing/portal': 'Get a Stripe billing portal link (hosted mode). A person opens it.',
+  'GET /api/credits': 'AI credit balance for the built-in CommerceForge AI: monthly credits, bought credits, refill date and recent activity.',
+  'POST /api/credits/topup': 'Get a Stripe Checkout link to buy AI credits in euros. Body: {"amountCents": 1000}. A person opens it and pays.',
+  'POST /api/credits/alert/dismiss': 'Close the out-of-credits prompt until credits run out again.',
+  'POST /api/assets/generate-image': 'Generate a product image with CommerceForge AI and save it to the asset library. Body: {"prompt": "…", "projectId": "optional"}. Uses AI credits on hosted servers.',
   'POST /api/billing/active-projects': 'Choose which projects stay active within the plan limit; the rest are archived. Body: {"keep": ["projectId", …]}.',
   // providers and integrations
   'GET /api/providers': 'Every provider with status, capabilities, limits, costs, credential fields and where to get keys.',
