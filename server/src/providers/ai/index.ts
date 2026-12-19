@@ -34,7 +34,7 @@ function need(ctx: ProviderContext, provider: string, key: string): string {
 export const ANTHROPIC_VERSION = '2026-10-21';
 
 export const anthropic: AiProvider = {
-  info: base({ id: 'anthropic', name: 'Anthropic Claude', summary: 'Claude models via the Anthropic Messages API.', docsUrl: 'https://docs.anthropic.com/en/api/messages', credentials: [{ key: 'apiKey', label: 'API key', secret: true, placeholder: 'sk-ant-…' }, { key: 'model', label: 'Default model', secret: false, optional: true, placeholder: 'claude-sonnet-5-5' }], costs: 'Billed by Anthropic per token on your API account.' }),
+  info: base({ id: 'anthropic', name: 'Anthropic Claude', summary: 'Claude models via the Anthropic Messages API.', docsUrl: 'https://platform.claude.com/docs/en/api/messages', credentials: [{ key: 'apiKey', label: 'API key', secret: true, placeholder: 'sk-ant-…' }, { key: 'model', label: 'Default model', secret: false, optional: true, placeholder: 'claude-sonnet-5-5' }], costs: 'Billed by Anthropic per token on your API account.' }),
   defaultModel: 'claude-sonnet-5-5',
   async complete(ctx, model, req) {
     const key = need(ctx, 'Anthropic', 'apiKey');
@@ -119,14 +119,14 @@ async function listModels(ctx: ProviderContext, base: string, key?: string): Pro
   return ((JSON.parse(r.text)?.data ?? []) as { id: string }[]).map(m => m.id).filter(m => !/embed/i.test(m)); // embedding models can't chat
 }
 
-export const openai = openAiLike('openai', 'OpenAI', 'https://api.openai.com/v1', 'https://platform.openai.com/docs/api-reference/chat', 'gpt-5-mini', { summary: 'OpenAI models via Chat Completions with JSON schema output.', costs: 'Billed by OpenAI per token on your API account.' });
-export const openaiCompatible = openAiLike('openai_compatible', 'OpenAI-compatible endpoint', 'https://example-endpoint/v1', 'https://platform.openai.com/docs/api-reference/chat', 'your-model', { keyOptional: true, summary: 'Any service exposing an OpenAI-compatible /chat/completions API (OpenRouter, Together, vLLM…).', costs: 'Set by the endpoint you use.' });
+export const openai = openAiLike('openai', 'OpenAI', 'https://api.openai.com/v1', 'https://developers.openai.com/api/reference/resources/chat', 'gpt-5-mini', { summary: 'OpenAI models via Chat Completions with JSON schema output.', costs: 'Billed by OpenAI per token on your API account.' });
+export const openaiCompatible = openAiLike('openai_compatible', 'OpenAI-compatible endpoint', 'https://example-endpoint/v1', 'https://developers.openai.com/api/reference/resources/chat', 'your-model', { keyOptional: true, summary: 'Any service exposing an OpenAI-compatible /chat/completions API (OpenRouter, Together, vLLM…).', costs: 'Set by the endpoint you use.' });
 /** Base URL without query, fragment or trailing slash, so a path cannot be smuggled past the endpoint suffix. */
 function cleanBase(raw: string) {
   try { const u = new URL(raw); u.hash = ''; u.search = ''; return u.toString().replace(/\/$/, ''); } catch { return raw.replace(/[?#].*$/, '').replace(/\/$/, ''); }
 }
 
-export const ollama = openAiLike('ollama', 'Ollama (local)', 'http://localhost:11434/v1', 'https://github.com/ollama/ollama/blob/main/docs/openai.md', 'llama3.1', { keyOptional: true, summary: 'Local models through Ollama’s OpenAI-compatible API.', costs: 'Free to call; runs on your hardware.' });
+export const ollama = openAiLike('ollama', 'Ollama (local)', 'http://localhost:11434/v1', 'https://docs.ollama.com/api/openai-compatibility', 'llama3.1', { keyOptional: true, summary: 'Local models through Ollama’s OpenAI-compatible API.', costs: 'Free to call; runs on your hardware.' });
 
 export const gemini: AiProvider = {
   info: base({ id: 'gemini', name: 'Google Gemini', summary: 'Gemini models via the Gemini API generateContent endpoint.', docsUrl: 'https://ai.google.dev/api/generate-content', credentials: [{ key: 'apiKey', label: 'API key', secret: true }, { key: 'model', label: 'Default model', secret: false, optional: true, placeholder: 'gemini-2.5-flash' }], costs: 'Billed by Google per token; free tier limits apply.' }),

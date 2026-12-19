@@ -13,7 +13,7 @@ Order that costs nothing and risks nothing:
 | 5 | TikTok Commercial Content API | Real TikTok ads for Discover | Free | Application, TikTok says about 2 working days | No |
 | 6 | AliExpress affiliate API | Supplier offers plus your affiliate links | Free | App approval, reported 1 to 2 working days | No |
 | 7 | Meta Marketing API, sandbox ad account | Campaign drafts in Meta, nothing runs | Free | None | No |
-| 8 | TikTok Marketing API, sandbox | Campaign drafts in TikTok, nothing runs | Free | None | No |
+| 8 | TikTok Marketing API | Campaigns created switched off; nothing runs without your authorization | Free | App review | No |
 | 9 | Stripe test mode | Hosted billing, test cards only | Free | None | No |
 | 10 | Meta or TikTok, real ad account | A live campaign | Your ad budget | — | **Yes, only after you authorize the exact maximum in the app** |
 
@@ -57,33 +57,35 @@ This method works only for stores in the same Shopify organization as the app, w
 
 Not just an API key: Meta wants to know who is asking.
 
-1. Read Meta's page first: https://www.facebook.com/ads/library/api. CommerceForge cannot open it for you because Meta blocks automated readers.
-2. Confirm your identity with Meta (government ID; Meta links it from that page) *(unverified: third-party guides say it usually takes 1 to 3 working days)*.
-3. Create an app at https://developers.facebook.com/apps (type Business).
-4. Open the **Graph API Explorer** (https://developers.facebook.com/tools/explorer), select your app and press **Generate Access Token**.
-5. That token lasts about an hour. For a 60-day token, exchange it as Meta describes at https://developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived (verified).
-6. In CommerceForge: Integrations → Meta Ad Library → paste the token → Test connection.
+1. Confirm your identity and location at https://www.facebook.com/ID. Meta's own Ad Library API page (https://www.facebook.com/ads/library/api) lists this as step 1 and says it can take a few days. Skip it and every search fails with error code 10, "Application does not have permission for this action", even with a valid token.
+2. Create a Meta for Developers account and an app at https://developers.facebook.com/apps.
+3. Once Meta has confirmed your identity, open the **Graph API Explorer** (https://developers.facebook.com/tools/explorer), select your app and press **Generate Access Token**.
+4. That token lasts about an hour. For a 60-day token, paste it into the Access Token Debugger (https://developers.facebook.com/tools/debug/accesstoken/) and press **Extend Access Token**.
+5. In CommerceForge: Integrations → Meta Ad Library → paste the token → Test connection.
 
 **What you will and will not get (verified from Meta's reference):**
-- Ordinary (non-political) ads appear in the API **only if they reached the EU or the UK**. US-only product ads are not in the API. Search with countries such as DE, FR, ES, IT, NL or GB.
+- Ordinary (non-political) ads appear in the API **only if they reached the EU, the UK or Brazil**. US-only product ads are not in the API. Search with countries such as DE, FR, ES, IT, NL or GB.
 - No spend and no impressions for ordinary ads. Meta gives an EU reach figure, and CommerceForge shows "Unavailable" for the rest instead of inventing it.
 - Each ad has a snapshot link that opens Meta's own preview.
 
 ## 5. TikTok Commercial Content API (verified)
 
 1. Create a TikTok for Developers account with a work email: https://developers.tiktok.com
-2. Apply at https://developers.tiktok.com/products/commercial-content-api. TikTok says it is open to the public, not only researchers, and that it answers in about 2 working days.
+2. Apply at https://developers.tiktok.com/application/commercial-content-api. TikTok says it is open to the public, not only researchers, and that it answers in about 2 working days.
 3. When approved, copy the **client key** and **client secret**.
 4. In CommerceForge: Integrations → TikTok Commercial Content API → paste both → Test connection.
 
 EU ads only, kept for one year after an ad last ran.
 
-## 6. AliExpress affiliate API *(unverified, the official docs pages do not load without signing in)*
+## 6. AliExpress affiliate API
 
-1. Join the affiliate program at https://portals.aliexpress.com.
-2. Create an app in the AliExpress Open Platform (https://open.aliexpress.com), reported as type "Self Developer".
-3. After approval, copy the **App Key** and **App Secret** from the app's basic information, and your **tracking ID** from the affiliate portal.
-4. In the open platform console, check the gateway address and the signing method, then type `yes` in the confirmation field in CommerceForge. The adapter refuses to run until you do, because these details could not be checked without an account.
+The gateway (`https://api-sg.aliexpress.com/sync`) and the HMAC-SHA256 signing were checked against the Open Platform docs on 2026-12-19.
+
+1. Join the affiliate program at https://portals.aliexpress.com. Your **tracking ID** is in your Portals account.
+2. Create a developer account at https://openservice.aliexpress.com and complete your profile (User ID → Profile). AliExpress approves it.
+3. In the App Console press **Create**, choose an affiliate app category, fill in the name, submit, then press **Apply Online**.
+4. In the app list: **Manage → Basic Information → View** shows the **App Key** and **App Secret**.
+5. In CommerceForge: Integrations → AliExpress → App key, App secret, tracking ID → Test connection.
 
 ## 7. Meta Marketing API with a sandbox ad account (verified)
 
@@ -94,11 +96,14 @@ EU ads only, kept for one year after an ad last ran.
 
 Meta does not allow ads or ad creatives in a sandbox account, so publishing stops at that step there. The campaign and ad set requests, the paused-first order and the error handling still get exercised. A live test needs a real ad account and a verified business.
 
-## 8. TikTok Marketing API sandbox *(unverified, the portal pages would not load)*
+## 8. TikTok Marketing API
 
-1. Create a developer app at https://business-api.tiktok.com.
-2. The app's **Sandbox Ad Account** section shows a sandbox advertiser ID and a **Generate access token** button.
-3. In CommerceForge: Integrations → TikTok Ads → token and advertiser ID.
+TikTok retired sandbox ad accounts on 1 December 2026 (business-api.tiktok.com/portal/docs, "Sandbox accounts"), so this uses your real ad account. Connecting is safe: the connection test only reads, and CommerceForge creates campaigns switched off and starts nothing until you authorize a maximum spend.
+
+1. Register as a developer and create an app with campaign management permissions at https://business-api.tiktok.com/portal/apps. TikTok reviews it.
+2. Open the app's advertiser authorization link, approve, and exchange the auth code for a long-term access token as TikTok's authentication guide shows.
+3. Copy your advertiser ID from TikTok Ads Manager (https://ads.tiktok.com).
+4. In CommerceForge: Integrations → TikTok Ads → token and advertiser ID → Test connection.
 
 ## 9. Stripe test mode (hosted billing only)
 

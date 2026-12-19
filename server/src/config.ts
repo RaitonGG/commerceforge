@@ -116,7 +116,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     shopify: {
       clientId: process.env.SHOPIFY_CLIENT_ID,
       clientSecret: process.env.SHOPIFY_CLIENT_SECRET,
-      scopes: process.env.SHOPIFY_SCOPES ?? 'write_products,write_themes,write_content,read_online_store_pages,write_online_store_pages',
+      scopes: process.env.SHOPIFY_SCOPES ?? 'write_products,write_content,read_online_store_pages,write_online_store_pages',
     },
     // Live external publication from a dev machine must be switched on deliberately.
     devAllowLive: process.env.ALLOW_LIVE_PUBLISH === 'true',

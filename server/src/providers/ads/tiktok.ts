@@ -94,7 +94,7 @@ export const tiktokAdLibrary: AdsProvider = {
     approvals: ['Apply for Commercial Content API access on TikTok for Developers (about 2 working days)'],
     limitations: ['EU data only.', 'At most 10 ads per request.', 'Search terms are limited to 50 characters.', 'Data storage and redistribution terms were not confirmed.'],
     costs: 'Free API; subject to TikTok developer terms.',
-    docsUrl: 'https://developers.tiktok.com/doc/commercial-content-api-query-ads',
+    docsUrl: 'https://developers.tiktok.com/docs/en/commercial-content-api-query-ads',
     lastVerified: null,
   },
   supportedFilters: ['q', 'countries', 'activeStatus', 'dateFrom', 'dateTo', 'mediaType', 'cursor'],

@@ -41,12 +41,38 @@ const GET_KEYS: Record<string, NonNullable<ProviderInfo['getKeys']>> = {
     { text: 'After Meta confirms your identity, open the Graph API Explorer, choose your app and press Generate Access Token. Paste the token here.', url: 'https://developers.facebook.com/tools/explorer/', linkLabel: 'Graph API Explorer' },
     { text: 'Explorer tokens expire within hours. For one that lasts about 60 days, paste it into the Access Token Debugger and press Extend Access Token.', url: 'https://developers.facebook.com/tools/debug/accesstoken/', linkLabel: 'Access Token Debugger' },
   ] },
-  tiktok_ad_library: { url: 'https://developers.tiktok.com/products/commercial-content-api', steps: 'Apply for the Commercial Content API. After approval, copy the client key and secret from your developer portal.' },
-  cj: { url: 'https://www.cjdropshipping.com/my.html#/authorize/API', steps: 'Sign in, press Add API, choose type API Key and copy it. If the page is missing, install the API app (App Store → Others) first.' },
-  aliexpress: { url: 'https://portals.aliexpress.com', steps: 'Join the affiliate program, create an app in the AliExpress Open Platform, then copy the App Key, App Secret and your tracking ID.' },
-  shopify: { url: 'https://dev.shopify.com', steps: 'In the Dev Dashboard create a free dev store and an app, install the app on the store, then copy the client ID and secret from the app’s Settings.' },
-  meta_ads: { url: 'https://developers.facebook.com/apps', steps: 'Open your app, add the Create and manage ads use case, then use Quickstart to create a sandbox ad account and generate a token. A sandbox account never spends.' },
-  tiktok_ads: { url: 'https://business-api.tiktok.com/portal', steps: 'Create a developer app. Its Sandbox Ad Account section shows an advertiser ID and a Generate access token button.' },
+  tiktok_ad_library: { url: 'https://developers.tiktok.com/application/commercial-content-api', steps: [
+    { text: 'Sign up for TikTok for Developers with an official work or organisation email address.', url: 'https://developers.tiktok.com/signup', linkLabel: 'TikTok for Developers' },
+    { text: 'Apply for the Commercial Content API. TikTok reviews it in about 2 working days. It covers ads shown in the EU only.', url: 'https://developers.tiktok.com/application/commercial-content-api', linkLabel: 'Apply' },
+    { text: 'After approval, open your app in the developer portal and copy its client key and client secret here.', url: 'https://developers.tiktok.com/apps/', linkLabel: 'Your apps' },
+  ] },
+  cj: { url: 'https://www.cjdropshipping.com/my.html#/authorize/API', steps: [
+    { text: 'Sign in to CJdropshipping and open Authorization → API. If there is no API tab, install it first: Apps → Install App → Others → API.', url: 'https://www.cjdropshipping.com/my.html#/authorize/API', linkLabel: 'CJ API page' },
+    { text: 'Press Add API, give it a name, choose type API Key, and press Confirm.' },
+    { text: 'Copy the key with the copy icon in the “API Key & MCP Token” column and paste it here. CJ’s API is free.' },
+  ] },
+  aliexpress: { url: 'https://openservice.aliexpress.com', steps: [
+    { text: 'Join AliExpress Portals, the affiliate program. Your tracking ID is shown in your Portals account; it tags the affiliate links.', url: 'https://portals.aliexpress.com', linkLabel: 'AliExpress Portals' },
+    { text: 'Create a developer account on the AliExpress Open Platform and complete your profile (User ID → Profile). AliExpress approves it.', url: 'https://openservice.aliexpress.com', linkLabel: 'Open Platform' },
+    { text: 'In the App Console press Create, choose an affiliate app category, fill in the name, and submit. Then press Apply Online to take the app live.', url: 'https://openservice.aliexpress.com', linkLabel: 'App Console' },
+    { text: 'In the app list open Manage → Basic Information → View, and copy the App Key and App Secret here.' },
+  ] },
+  shopify: { url: 'https://dev.shopify.com/dashboard/', steps: [
+    { text: 'Open the Shopify Dev Dashboard with the account that owns your store. For a free test store, create one there under Stores.', url: 'https://dev.shopify.com/dashboard/', linkLabel: 'Dev Dashboard' },
+    { text: 'Apps → Create app → Start from Dev Dashboard. On the app’s Versions page put these in Scopes: write_products,write_content,read_online_store_pages,write_online_store_pages. Press Release.' },
+    { text: 'On the app’s overview press Install app and pick your store.' },
+    { text: 'Open the app’s Settings: copy the Client ID and Client secret here, with your store domain (your-store.myshopify.com). Stores can no longer make custom apps in the admin since January 2026, so this is the way in.' },
+  ] },
+  meta_ads: { url: 'https://developers.facebook.com/apps', steps: [
+    { text: 'Open your app at Meta for Developers (or create one) and add the use case “Create & manage ads with Marketing API”.', url: 'https://developers.facebook.com/apps', linkLabel: 'Your Meta apps' },
+    { text: 'In the app’s Quickstart choose Create an Ad Campaign, then Create Sandbox Ad Account and pick one of your Facebook Pages. A sandbox account has no payment method, so it can never spend.' },
+    { text: 'Press Generate Access Token, tick the permissions, and press Get Token. Copy the token and the ad account ID (act_…) here, with your Page ID.', url: 'https://www.facebook.com/pages/?category=your_pages', linkLabel: 'Your Pages' },
+  ] },
+  tiktok_ads: { url: 'https://business-api.tiktok.com/portal/apps', steps: [
+    { text: 'Register as a developer on TikTok API for Business and create an app with campaign management permissions. TikTok reviews it.', url: 'https://business-api.tiktok.com/portal/apps', linkLabel: 'My apps' },
+    { text: 'TikTok retired sandbox ad accounts on 1 December 2026, so connect your real ad account: open the app’s advertiser authorization link, approve, and exchange the auth code for a long-term access token as TikTok’s guide shows.', url: 'https://business-api.tiktok.com/portal/docs', linkLabel: 'TikTok API docs' },
+    { text: 'Copy your advertiser ID from TikTok Ads Manager and paste it with the token. Connecting is safe: CommerceForge creates campaigns switched off and starts nothing until you authorize a maximum spend.', url: 'https://ads.tiktok.com', linkLabel: 'Ads Manager' },
+  ] },
   anthropic: { url: 'https://platform.claude.com/settings/keys', steps: [
     { text: 'Sign in to the Claude Console and press Create Key. Copy the key (it starts with sk-ant-) and paste it here.', url: 'https://platform.claude.com/settings/keys', linkLabel: 'Claude Console keys' },
     { text: 'The API is billed separately from a Claude.ai subscription: add credits under Billing first, or every request is refused.', url: 'https://platform.claude.com/settings/billing', linkLabel: 'Billing' },
@@ -68,7 +94,7 @@ const GET_KEYS: Record<string, NonNullable<ProviderInfo['getKeys']>> = {
     { text: 'Download a model in a terminal, for example “ollama pull gemma3”. CommerceForge uses the first model you have unless you name one below.', url: 'https://ollama.com/search', linkLabel: 'Browse models' },
     { text: 'Leave the fields empty and press Save, then Test connection. No key needed. Fill Base URL only if Ollama runs on another machine (in Docker: http://host.docker.internal:11434/v1).' },
   ] },
-  openai_compatible: { url: 'https://platform.openai.com/docs/api-reference/chat', steps: [
+  openai_compatible: { url: 'https://developers.openai.com/api/reference/resources/chat', steps: [
     { text: 'Use this for any service that speaks the OpenAI chat API: Groq, Together, DeepSeek, LM Studio, vLLM and others.' },
     { text: 'Paste the service’s base URL (it usually ends in /v1, for example https://api.groq.com/openai/v1), its API key if it needs one, and a model name from its model list.' },
     { text: 'Press Save, then Test connection: it asks the service for its model list.' },

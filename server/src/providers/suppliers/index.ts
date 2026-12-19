@@ -43,7 +43,7 @@ export const cjProvider: SuppliersProvider = {
     summary: 'Product search, prices, inventory and delivery cycle through CJ’s official API 2.0.',
     capabilities: ['Keyword search', 'Destination country', 'Price', 'Warehouse inventory', 'Delivery cycle', 'Supplier name'],
     unsupported: ['Product ratings and reviews', 'Shipping cost in search results (needs a freight quote per variant)'],
-    credentials: [{ key: 'apiKey', label: 'API key', secret: true, help: 'From your CJ account: Authorization → API.' }],
+    credentials: [{ key: 'apiKey', label: 'API key', secret: true, help: 'From your CJ account: Authorization → API → Add API, type API Key.' }],
     approvals: ['A CJdropshipping account with API access'],
     limitations: ['1 request per second.', 'Search returns at most 6000 records.', 'Shipping cost is quoted separately and shown as unavailable in search.'],
     costs: 'Free API; you pay CJ for orders you place.',
@@ -84,10 +84,11 @@ export const cjProvider: SuppliersProvider = {
 // ---- AliExpress affiliate API (UNVERIFIED, docs/PROVIDER_RESEARCH.md §3) -------------
 
 /**
- * Built from the method names the open platform publishes and the TOP-style
- * signing used by Alibaba gateways. The official docs could not be read, so
- * the adapter refuses to run until the operator confirms the gateway details
- * (credential `confirmedGateway` = "yes") after checking them in the console.
+ * Gateway and signing checked against the Open Platform docs on 2026-12-19
+ * (openservice.aliexpress.com docId 1367, 1369): business APIs go to /sync with
+ * `method` as a parameter; sign = uppercase hex HMAC-SHA256(appSecret) over all
+ * params except `sign`, sorted by key, joined as key+value, no path prefix;
+ * timestamp in milliseconds.
  */
 export function aliSign(params: Record<string, string>, secret: string): string {
   const base = Object.keys(params).filter(k => k !== 'sign').sort().map(k => `${k}${params[k]}`).join('');
@@ -105,10 +106,9 @@ export const aliexpressProvider: SuppliersProvider = {
       { key: 'appSecret', label: 'App secret', secret: true },
       { key: 'trackingId', label: 'Tracking ID', secret: false, optional: true, help: 'Your Portals tracking ID, used to generate affiliate links.' },
       { key: 'gateway', label: 'Gateway URL', secret: false, optional: true, placeholder: 'https://api-sg.aliexpress.com/sync' },
-      { key: 'confirmedGateway', label: 'I checked the gateway and signing in the AliExpress console (type yes)', secret: false },
     ],
     approvals: ['AliExpress Portals affiliate account', 'Open Platform app approved for affiliate APIs'],
-    limitations: ['Gateway and signature details could not be verified from public docs; confirm them in your Open Platform console before enabling.', 'Ratings and volume are AliExpress-reported.'],
+    limitations: ['Ratings and volume are AliExpress-reported.'],
     costs: 'Free API; affiliate commission terms apply.',
     docsUrl: 'https://openservice.aliexpress.com/doc/api.htm',
     lastVerified: null,
@@ -116,7 +116,6 @@ export const aliexpressProvider: SuppliersProvider = {
   async search(ctx, q) {
     const c = ctx.credentials;
     if (!c?.appKey || !c.appSecret) throw new ProviderError('missing_credentials', 'Add your AliExpress app key and secret under Integrations.', 'aliexpress');
-    if (c.confirmedGateway?.toLowerCase() !== 'yes') throw new ProviderError('unsupported', 'AliExpress is disabled until you confirm the gateway and signing details from your console (see docs/PROVIDERS.md).', 'aliexpress');
     const params: Record<string, string> = {
       app_key: c.appKey, method: 'aliexpress.affiliate.product.query', sign_method: 'sha256', timestamp: String(ctx.now().getTime()),
       keywords: q.q.slice(0, 200), ship_to_country: q.shipTo, target_currency: q.currency, target_language: 'EN', page_size: String(Math.min(q.limit ?? 20, 50)),
