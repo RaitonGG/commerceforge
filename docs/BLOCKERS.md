@@ -14,3 +14,6 @@ Things this build could not finish or prove, and what unblocks each.
 | No mail provider | No email verification or password reset. | SMTP or a mail API adapter. |
 | License not chosen | The repository grants no license. | Owner decision. |
 | Not published, not deployed | Runs locally; nothing pushed to GitHub or a host. | Owner approval to publish and to pay for hosting. |
+
+## Time zones
+Start and end dates are checked in UTC and sent to the ad platforms as UTC midnight. The ad account time zone is not read yet, so a user far west of UTC may see "start date is in the past" late in their evening.
