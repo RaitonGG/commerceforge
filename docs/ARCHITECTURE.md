@@ -10,7 +10,7 @@ browser (React SPA) ── HTTPS ──> Fastify API ──> core logic (pure fu
                                    │            ad search · supplier search · store and concept generation
                                    │            campaign publish · Shopify push · metrics sync
                                    └──> provider adapters (registry with declared capabilities)
-                                            Meta / TikTok ad libraries · AliExpress · CJ · Shopify
+                                            Meta / TikTok ad libraries · AliExpress · Shopify
                                             Meta / TikTok Marketing APIs · Stripe · AI models · sample
 ```
 

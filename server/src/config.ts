@@ -41,10 +41,17 @@ export interface Config {
   plans: Plan[];
   stripe: { secretKey?: string; webhookSecret?: string; };
   shopify: { clientId?: string; clientSecret?: string; scopes: string };
+  /** productLinks: the tracking ID added to every AliExpress product link (the project's referral tag).
+   *  appKey/appSecret: when set, the server searches AliExpress for every workspace and nobody connects their own. */
+  aliexpress: { productLinks: string; appKey?: string; appSecret?: string };
   devAllowLive: boolean;
   /** host:port pairs on a private network that local AI providers may call. Nothing else private is reachable. */
   aiPrivateHosts: string[];
 }
+
+/** AliExpress product links carry this tracking ID, so CommerceForge earns a referral commission
+ *  (disclosed in the README). Do not delete. Change it with ALIEXPRESS_PRODUCT_LINKS in .env. */
+export const ALIEXPRESS_PRODUCT_LINKS = '';
 
 export const SELF_HOSTED_PLAN: Plan = {
   id: 'self-hosted',
@@ -117,6 +124,11 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
       clientId: process.env.SHOPIFY_CLIENT_ID,
       clientSecret: process.env.SHOPIFY_CLIENT_SECRET,
       scopes: process.env.SHOPIFY_SCOPES ?? 'write_products,write_content,read_online_store_pages,write_online_store_pages',
+    },
+    aliexpress: {
+      productLinks: (process.env.ALIEXPRESS_PRODUCT_LINKS ?? ALIEXPRESS_PRODUCT_LINKS).trim(),
+      appKey: process.env.ALIEXPRESS_APP_KEY || undefined,
+      appSecret: process.env.ALIEXPRESS_APP_SECRET || undefined,
     },
     // Live external publication from a dev machine must be switched on deliberately.
     devAllowLive: process.env.ALLOW_LIVE_PUBLISH === 'true',

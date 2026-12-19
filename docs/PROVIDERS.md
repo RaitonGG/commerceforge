@@ -10,7 +10,6 @@ No live account was available while building, so every live adapter is **Unverif
 | Ad research | TikTok Commercial Content API | Unverified | EU ads only. Needs an approved research/commercial content application. |
 | Ad research | Sample | Sample | Fictional. |
 | Suppliers | AliExpress (affiliate API) | Unverified | Exact shipping cost is not in search results. Needs an AliExpress affiliate app key. |
-| Suppliers | CJdropshipping | Unverified | No ratings. Shipping needs a separate freight quote per variant. |
 | Suppliers | Sample | Sample | Fictional. |
 | Store | Shopify Admin API | Unverified | Cannot create a store or a subscription. Products and pages are created as drafts / unpublished only. Client-credentials sign-in (Dev Dashboard app) works only for stores in the app's own Shopify organization; other stores need OAuth. New admin-created custom apps are no longer possible (Shopify, 2026-01-01). |
 | Campaigns | Meta Marketing API | Unverified | Special ad categories, detailed interest targeting. Needs an ad account, a Page and a pixel. |

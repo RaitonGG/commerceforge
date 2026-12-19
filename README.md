@@ -39,7 +39,7 @@
 | | |
 |---|---|
 | **1 · Discover**<br>Search the Meta and TikTok ad libraries. Ads selling the same product are grouped across advertisers and ranked on evidence you can check: how many advertisers, how long the ads have run, in how many countries. | ![Discover](docs/screenshots/discover.jpg) |
-| **2 · Source**<br>Compare AliExpress and CJdropshipping offers on landed cost, delivery time and ratings. See your margin, break-even ROAS and break-even cost per order to the cent before you spend anything. | ![Source](docs/screenshots/source.jpg) |
+| **2 · Source**<br>Compare AliExpress offers on landed cost, delivery time and ratings. See your margin, break-even ROAS and break-even cost per order to the cent before you spend anything. | ![Source](docs/screenshots/source.jpg) |
 | **3 · Build**<br>Get a complete store (brand, product page, FAQ, policies) written from the product and supplier facts. Preview it on desktop and phone, then push it to Shopify as a draft or export a CSV. | ![Build](docs/screenshots/build.jpg) |
 | **4 · Create**<br>Original video ads modelled on the hooks and pacing of the winners, rendered in 9:16, 1:1, 4:5 and 16:9. Built-in checks flag risky claims before you approve. Unlimited renders on every plan. | ![Create](docs/screenshots/create.jpg) |
 | **5 · Launch**<br>Meta and TikTok campaigns prefilled from everything above. Approve one exact maximum spend and publish. Pause, resume and read the platform's own results from the app. | ![Launch](docs/screenshots/launch.jpg) |
@@ -155,7 +155,7 @@ Without Docker: `npm run build && npm run reset-password -- you@example.com`.
 | Area | Providers | Status |
 |---|---|---|
 | Ad research | Meta Ad Library, TikTok Commercial Content API | Built from official docs; live testing in progress |
-| Suppliers | CJdropshipping, AliExpress (affiliate API) | Built from official docs; live testing in progress |
+| Suppliers | AliExpress (affiliate API) | Built from official docs; live testing in progress |
 | Store | Shopify (Dev Dashboard app, OAuth, CSV export) | Built from official docs; live testing in progress |
 | Campaigns | Meta Ads, TikTok Ads | Built from official docs; live testing in progress |
 | AI text | Anthropic Claude, OpenAI, Google Gemini, OpenRouter (sign in), any OpenAI-compatible endpoint, Ollama | Built from official docs |
@@ -211,16 +211,20 @@ Everything is in `.env` (see `.env.example`) and `config/plans.json`.
 | `ALLOW_LIVE_BILLING` | Lets Stripe use live keys. Off by default. |
 | `config/plans.json` | Hosted plans: price, active products, team members, jobs at once and an optional render cap. Nothing in the code hardcodes them. |
 
-Provider keys (Meta, TikTok, CJ, AliExpress, Shopify, AI models) are added in the app under **Integrations**, per workspace. They are encrypted at rest and never sent to the browser.
+Provider keys (Meta, TikTok, AliExpress, Shopify, AI models) are added in the app under **Integrations**, per workspace. They are encrypted at rest and never sent to the browser.
 
 
 ## AI
 
 Without an AI provider, stores and ad concepts come from built-in templates: complete, editable, and nothing leaves your server. In Settings → AI models, sign in with OpenRouter, or add an Anthropic, OpenAI or Gemini key, a local Ollama or any OpenAI-compatible endpoint. Then turn on **Let AI write drafts with your project data** on the same page. Generated text is checked for risky claims (medical, guarantees, invented scarcity) before approval.
 
+## Referral commission
+
+AliExpress product links in CommerceForge carry the project's tracking ID, so the project earns a referral commission when you buy through them. It costs you nothing: prices are the same. On hosted plans AliExpress search works with no setup. Self-hosters connect their own AliExpress app key to search; the tracking ID is `ALIEXPRESS_PRODUCT_LINKS` in `.env`, and you're free to change it.
+
 ## Referral programs in the app
 
-CommerceForge ships with every referral program **off** and no IDs. An instance administrator can add their own links (Hostinger, Shopify) and AliExpress affiliate parameters under Settings → Referral programs, or with the `AFFILIATE_*` variables. Links appear only in the listed places, always with a disclosure, and never change supplier ranking.
+Apart from the AliExpress tracking ID above, CommerceForge ships with every referral program **off** and no IDs. An instance administrator can add their own links (Hostinger, Shopify) and AliExpress affiliate parameters under Settings → Referral programs, or with the `AFFILIATE_*` variables. Links appear only in the listed places, always with a disclosure, and never change supplier ranking.
 
 ## Documentation
 

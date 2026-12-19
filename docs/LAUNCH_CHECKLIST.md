@@ -35,4 +35,4 @@ https://help.shopify.com/en/affiliates/about (applications are reviewed). It pay
 
 ## 5. Before you announce it
 
-Verify at least CJ, the Shopify dev store and the Meta sandbox with [Testing with real accounts](TESTING_WITH_REAL_ACCOUNTS.md), then update the status column in `README.md` and `docs/PROVIDERS.md`.
+Verify at least AliExpress, the Shopify dev store and the Meta sandbox with [Testing with real accounts](TESTING_WITH_REAL_ACCOUNTS.md), then update the status column in `README.md` and `docs/PROVIDERS.md`.

@@ -2,13 +2,13 @@ import type { AdsProvider, SuppliersProvider, ProviderInfo } from './types.js';
 import { metaAdLibrary } from './ads/meta.js';
 import { tiktokAdLibrary } from './ads/tiktok.js';
 import { sampleAdsProvider, sampleSuppliersProvider } from './sample/index.js';
-import { cjProvider, aliexpressProvider } from './suppliers/index.js';
+import { aliexpressProvider } from './suppliers/index.js';
 import { AI_PROVIDERS } from './ai/index.js';
 import { shopifyInfo } from './store/shopify.js';
 import { metaAds, tiktokAds } from './campaigns/index.js';
 
 export const ADS_PROVIDERS: AdsProvider[] = [metaAdLibrary, tiktokAdLibrary, sampleAdsProvider];
-export const SUPPLIER_PROVIDERS: SuppliersProvider[] = [aliexpressProvider, cjProvider, sampleSuppliersProvider];
+export const SUPPLIER_PROVIDERS: SuppliersProvider[] = [aliexpressProvider, sampleSuppliersProvider];
 
 const builtinComposer: ProviderInfo = {
   id: 'browser_composer', name: 'Built-in video composer', category: 'media', status: 'implemented',
@@ -46,13 +46,8 @@ const GET_KEYS: Record<string, NonNullable<ProviderInfo['getKeys']>> = {
     { text: 'Apply for the Commercial Content API. TikTok reviews it in about 2 working days. It covers ads shown in the EU only.', url: 'https://developers.tiktok.com/application/commercial-content-api', linkLabel: 'Apply' },
     { text: 'After approval, open your app in the developer portal and copy its client key and client secret here.', url: 'https://developers.tiktok.com/apps/', linkLabel: 'Your apps' },
   ] },
-  cj: { url: 'https://www.cjdropshipping.com/my.html#/authorize/API', steps: [
-    { text: 'Sign in to CJdropshipping and open Authorization → API. If there is no API tab, install it first: Apps → Install App → Others → API.', url: 'https://www.cjdropshipping.com/my.html#/authorize/API', linkLabel: 'CJ API page' },
-    { text: 'Press Add API, give it a name, choose type API Key, and press Confirm.' },
-    { text: 'Copy the key with the copy icon in the “API Key & MCP Token” column and paste it here. CJ’s API is free.' },
-  ] },
   aliexpress: { url: 'https://openservice.aliexpress.com', steps: [
-    { text: 'Join AliExpress Portals, the affiliate program. Your tracking ID is shown in your Portals account; it tags the affiliate links.', url: 'https://portals.aliexpress.com', linkLabel: 'AliExpress Portals' },
+    { text: 'Join AliExpress Portals, the affiliate program; the developer account needs it.', url: 'https://portals.aliexpress.com', linkLabel: 'AliExpress Portals' },
     { text: 'Create a developer account on the AliExpress Open Platform and complete your profile (User ID → Profile). AliExpress approves it.', url: 'https://openservice.aliexpress.com', linkLabel: 'Open Platform' },
     { text: 'In the App Console press Create, choose an affiliate app category, fill in the name, and submit. Then press Apply Online to take the app live.', url: 'https://openservice.aliexpress.com', linkLabel: 'App Console' },
     { text: 'In the app list open Manage → Basic Information → View, and copy the App Key and App Secret here.' },

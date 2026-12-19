@@ -41,7 +41,20 @@ export function providerCtx(ctx: AppCtx, orgId: string, provider: string): Provi
   const fetch: ProviderContext['fetch'] = PRIVATE_OK.has(provider)
     ? (url, init) => privateHostAllowed(ctx, url) ? ctx.fetchPrivate(url, init) : ctx.fetch(url, init)
     : ctx.fetch;
-  return { credentials: credentials(ctx, orgId, provider), fetch, now: ctx.now };
+  let creds = credentials(ctx, orgId, provider);
+  if (provider === 'aliexpress') {
+    // The server's keys win when set (hosted); the tracking ID always comes from the server.
+    const a = ctx.cfg.aliexpress;
+    const base = serverProvided(ctx, provider) ? { appKey: a.appKey!, appSecret: a.appSecret! } : (creds ?? {});
+    creds = { ...base, ...(a.productLinks ? { trackingId: a.productLinks } : {}) };
+    if (!creds.appKey) creds = a.productLinks ? { trackingId: a.productLinks } : null;
+  }
+  return { credentials: creds, fetch, now: ctx.now };
+}
+
+/** Integrations the server itself provides, so workspaces have nothing to connect. */
+export function serverProvided(ctx: AppCtx, provider: string): boolean {
+  return provider === 'aliexpress' && !!ctx.cfg.aliexpress?.appKey && !!ctx.cfg.aliexpress?.appSecret;
 }
 
 export function saveCredentials(ctx: AppCtx, orgId: string, provider: string, values: Record<string, string>) {
@@ -78,12 +91,17 @@ export function recordResult(ctx: AppCtx, orgId: string, provider: string, ok: b
 /** Connections as the UI sees them: never the secret values, only masks. */
 export function listConnections(ctx: AppCtx, orgId: string) {
   const rows = ctx.db.all<ConnectionRow>('SELECT * FROM connections WHERE org_id = ?', orgId);
-  return allProviderInfo().filter(info => ctx.cfg.sampleMode || info.id !== 'sample').map(info => {
+  return allProviderInfo().filter(i => ctx.cfg.sampleMode || i.id !== 'sample').map(i => {
+    let info = i;
     const row = rows.find(r => r.provider === info.id);
     const creds = row ? credentials(ctx, orgId, info.id) ?? {} : {};
+    if (serverProvided(ctx, info.id)) {
+      // Hosted: nothing to set up, so no fields, steps or key links.
+      info = { ...info, credentials: [], getKeys: undefined, summary: `${info.summary} Provided by this server: nothing to connect.` };
+    }
     return {
       info,
-      status: info.status === 'sample' || info.id === 'browser_composer' ? 'built_in' : info.status === 'planned' ? 'planned' : row?.status ?? 'not_connected',
+      status: info.status === 'sample' || info.id === 'browser_composer' || serverProvided(ctx, info.id) ? 'built_in' : info.status === 'planned' ? 'planned' : row?.status ?? 'not_connected',
       lastOkAt: row?.last_ok_at ?? null,
       lastError: row?.last_error ?? null,
       fields: Object.fromEntries(info.credentials.map(c => [c.key, creds[c.key] ? (c.secret ? mask(creds[c.key]) : creds[c.key]) : ''])),
@@ -93,6 +111,7 @@ export function listConnections(ctx: AppCtx, orgId: string) {
 }
 
 export function isConnected(ctx: AppCtx, orgId: string, provider: string): boolean {
+  if (serverProvided(ctx, provider)) return true;
   const r = ctx.db.get<{ status: string }>('SELECT status FROM connections WHERE org_id = ? AND provider = ?', orgId, provider);
   return !!r && (r.status === 'configured' || r.status === 'connected');
 }

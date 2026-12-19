@@ -61,7 +61,7 @@ export default function SourceStage({ project: p }: { project: any }) {
               <div className="field grow" style={{ minWidth: 200 }}><label htmlFor="src-q">Search terms</label><input id="src-q" className="input" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === 'Enter' && search.mutate()} /></div>
               <Button variant="tonal" icon={<Search size={18} />} loading={search.isPending} disabled={!usable.find(x => x.id === chosen)?.connected} onClick={() => search.mutate()}>Find suppliers</Button>
             </div>
-            {!p.isSample && !usable.some(x => x.connected) && <Notice tone="info" title="No supplier source connected.">Connect CJdropshipping or AliExpress under Integrations. You can still enter cost and shipping by hand in the calculator.</Notice>}
+            {!p.isSample && !usable.some(x => x.connected) && <Notice tone="info" title="No supplier source connected.">Connect AliExpress under Integrations. You can still enter cost and shipping by hand in the calculator.</Notice>}
             {search.isPending && <JobProgress job={jobState ?? { status: 'running', progress: 'Starting', error: null }} />}
           </section>
 

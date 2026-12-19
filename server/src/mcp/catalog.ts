@@ -91,7 +91,7 @@ export const DESCRIPTIONS: Record<string, string> = {
   // source
   'GET /api/source/providers': 'Supplier sources available and whether each is connected.',
   'GET /api/projects/:id/source': 'Supplier offers, the current selection and the unit economics with every input labelled.',
-  'POST /api/projects/:id/source/search': 'Search suppliers for the product. Body: {"provider": "cj"|"aliexpress"|"sample", "query": "optional, defaults to the product name", "shipTo": "US"}.',
+  'POST /api/projects/:id/source/search': 'Search suppliers for the product. Body: {"provider": "aliexpress"|"sample", "query": "optional, defaults to the product name", "shipTo": "US"}.',
   'PUT /api/projects/:id/source/selection': 'Choose the supplier offer. Body: {"primaryOfferId": "…"|null, "backupOfferId": "…"|null, "variant": "optional", "destination": "US"}.',
   'PUT /api/projects/:id/source/economics': 'Save the unit economics inputs (money in integer cents). Body: the economics.inputs object from get_projects_by_id_source with your changes; mark values you confirmed in its confirmed list. A missing value stays missing, never zero.',
   'POST /api/projects/:id/source/economics/refresh': 'Recalculate unit economics from the current selection.',

@@ -54,3 +54,7 @@ Some desktop apps let users "sign in with ChatGPT/Claude" by reusing the officia
 
 - **License.** AGPL-3.0-only, chosen by the owner on 2026-12-19. Anyone may use, self-host and sell products with it; anyone who modifies it and runs it for others over a network must publish their changes under AGPL. Companies that will not do that can ask the owner for a commercial license. Dual licensing only works while the owner holds the rights to all code, so outside contributions need a contributor agreement (see CONTRIBUTING.md).
 - **Publishing the repository** to GitHub, enrolling in referral programs, and connecting live ad accounts are left to the owner.
+
+## AliExpress only, with the project's tracking ID (2026-12-19)
+
+CJdropshipping is removed: it pays no commission, and each seller would need their own CJ account to place orders. AliExpress covers the same products. AliExpress product links carry the project's tracking ID from `ALIEXPRESS_PRODUCT_LINKS` (empty until the owner sets it; nothing is made up). Workspaces can't override it; self-hosters can change it in `.env`. It is disclosed in the README ("Referral commission") and next to each link in the app. Hosted servers can set `ALIEXPRESS_APP_KEY`/`ALIEXPRESS_APP_SECRET` so customers search with no setup; the secret never goes in the repo.

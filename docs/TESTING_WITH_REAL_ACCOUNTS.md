@@ -7,15 +7,14 @@ Order that costs nothing and risks nothing:
 | # | Provider | What you get | Cost | Wait | Spends money? |
 |---|---|---|---|---|---|
 | 1 | AI text (Anthropic, OpenAI, Gemini or local Ollama) | Better concepts and store copy | Pay per use, cents per project (Ollama free) | None | No |
-| 2 | CJdropshipping | Real supplier offers and prices | Free | None | No |
-| 3 | Shopify dev store | Real draft products and pages | Free | None | No |
-| 4 | Meta Ad Library | Real ads for Discover | Free | ID check, usually a few days | No |
-| 5 | TikTok Commercial Content API | Real TikTok ads for Discover | Free | Application, TikTok says about 2 working days | No |
-| 6 | AliExpress affiliate API | Supplier offers plus your affiliate links | Free | App approval, reported 1 to 2 working days | No |
-| 7 | Meta Marketing API, sandbox ad account | Campaign drafts in Meta, nothing runs | Free | None | No |
-| 8 | TikTok Marketing API | Campaigns created switched off; nothing runs without your authorization | Free | App review | No |
-| 9 | Stripe test mode | Hosted billing, test cards only | Free | None | No |
-| 10 | Meta or TikTok, real ad account | A live campaign | Your ad budget | — | **Yes, only after you authorize the exact maximum in the app** |
+| 2 | Shopify dev store | Real draft products and pages | Free | None | No |
+| 3 | Meta Ad Library | Real ads for Discover | Free | ID check, usually a few days | No |
+| 4 | TikTok Commercial Content API | Real TikTok ads for Discover | Free | Application, TikTok says about 2 working days | No |
+| 5 | AliExpress affiliate API | Supplier offers plus your affiliate links | Free | App approval, reported 1 to 2 working days | No |
+| 6 | Meta Marketing API, sandbox ad account | Campaign drafts in Meta, nothing runs | Free | None | No |
+| 7 | TikTok Marketing API | Campaigns created switched off; nothing runs without your authorization | Free | App review | No |
+| 8 | Stripe test mode | Hosted billing, test cards only | Free | None | No |
+| 9 | Meta or TikTok, real ad account | A live campaign | Your ad budget | — | **Yes, only after you authorize the exact maximum in the app** |
 
 "Verified" below means the step was read on the provider's own page in December 2026. Steps marked *(unverified)* come from third-party guides: check them on the provider's page.
 
@@ -32,16 +31,7 @@ Add the key under **Integrations** (Anthropic, OpenAI, Gemini, OpenAI-compatible
 
 Without a key, CommerceForge uses its built-in templates, so this step is optional.
 
-## 2. CJdropshipping: an API key (verified)
-
-1. Create a free account at https://cjdropshipping.com.
-2. Open https://www.cjdropshipping.com/my.html#/authorize/API. If the page is missing, install the **API** app first (App Store → Others).
-3. **Add API**, give it a name, set Type to **API Key**, and copy the key.
-4. In CommerceForge: Integrations → CJdropshipping → paste the key → Test connection.
-
-CJ allows one token request per second. Prices come back in USD.
-
-## 3. Shopify: a free dev store and an app (verified)
+## 2. Shopify: a free dev store and an app (verified)
 
 Shopify stopped letting people create new "custom apps" in the store admin on 2026-01-01. Use the Dev Dashboard instead:
 
@@ -53,7 +43,7 @@ Shopify stopped letting people create new "custom apps" in the store admin on 20
 
 This method works only for stores in the same Shopify organization as the app, which a dev store you made is. For a store you run for real customers, the operator sets up OAuth instead (`SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` in `.env`). Products are always created as **drafts** and pages as **unpublished**.
 
-## 4. Meta Ad Library: where the Facebook ads come from
+## 3. Meta Ad Library: where the Facebook ads come from
 
 Not just an API key: Meta wants to know who is asking.
 
@@ -68,7 +58,7 @@ Not just an API key: Meta wants to know who is asking.
 - No spend and no impressions for ordinary ads. Meta gives an EU reach figure, and CommerceForge shows "Unavailable" for the rest instead of inventing it.
 - Each ad has a snapshot link that opens Meta's own preview.
 
-## 5. TikTok Commercial Content API (verified)
+## 4. TikTok Commercial Content API (verified)
 
 1. Create a TikTok for Developers account with a work email: https://developers.tiktok.com
 2. Apply at https://developers.tiktok.com/application/commercial-content-api. TikTok says it is open to the public, not only researchers, and that it answers in about 2 working days.
@@ -77,17 +67,17 @@ Not just an API key: Meta wants to know who is asking.
 
 EU ads only, kept for one year after an ad last ran.
 
-## 6. AliExpress affiliate API
+## 5. AliExpress affiliate API
 
 The gateway (`https://api-sg.aliexpress.com/sync`) and the HMAC-SHA256 signing were checked against the Open Platform docs on 2026-12-19.
 
-1. Join the affiliate program at https://portals.aliexpress.com. Your **tracking ID** is in your Portals account.
+1. Join the affiliate program at https://portals.aliexpress.com (the developer account needs it).
 2. Create a developer account at https://openservice.aliexpress.com and complete your profile (User ID → Profile). AliExpress approves it.
 3. In the App Console press **Create**, choose an affiliate app category, fill in the name, submit, then press **Apply Online**.
 4. In the app list: **Manage → Basic Information → View** shows the **App Key** and **App Secret**.
-5. In CommerceForge: Integrations → AliExpress → App key, App secret, tracking ID → Test connection.
+5. In CommerceForge: Integrations → AliExpress → App key and App secret → Test connection. Product links carry the tracking ID from `ALIEXPRESS_PRODUCT_LINKS` in `.env`.
 
-## 7. Meta Marketing API with a sandbox ad account (verified)
+## 6. Meta Marketing API with a sandbox ad account (verified)
 
 1. In your Meta app add the use case **Create and manage ads** (https://developers.facebook.com/docs/development/create-an-app/marketing-api-use-cases) and connect a business portfolio.
 2. In the app: **Quickstart → Create an Ad Campaign → Create Sandbox Ad Account**. No payment method, and nothing runs.
@@ -96,7 +86,7 @@ The gateway (`https://api-sg.aliexpress.com/sync`) and the HMAC-SHA256 signing w
 
 Meta does not allow ads or ad creatives in a sandbox account, so publishing stops at that step there. The campaign and ad set requests, the paused-first order and the error handling still get exercised. A live test needs a real ad account and a verified business.
 
-## 8. TikTok Marketing API
+## 7. TikTok Marketing API
 
 TikTok retired sandbox ad accounts on 1 December 2026 (business-api.tiktok.com/portal/docs, "Sandbox accounts"), so this uses your real ad account. Connecting is safe: the connection test only reads, and CommerceForge creates campaigns switched off and starts nothing until you authorize a maximum spend.
 
@@ -105,7 +95,7 @@ TikTok retired sandbox ad accounts on 1 December 2026 (business-api.tiktok.com/p
 3. Copy your advertiser ID from TikTok Ads Manager (https://ads.tiktok.com).
 4. In CommerceForge: Integrations → TikTok Ads → token and advertiser ID → Test connection.
 
-## 9. Stripe test mode (hosted billing only)
+## 8. Stripe test mode (hosted billing only)
 
 1. Create a free account at https://dashboard.stripe.com and keep **Test mode** on.
 2. Developers → API keys → copy the `sk_test_…` key into `STRIPE_SECRET_KEY` in `.env`.
@@ -114,7 +104,7 @@ TikTok retired sandbox ad accounts on 1 December 2026 (business-api.tiktok.com/p
 
 Live keys (`sk_live_…`) are refused unless `ALLOW_LIVE_BILLING=true`.
 
-## 10. A real campaign
+## 9. A real campaign
 
 Only when everything above works. The app asks you to authorize one exact maximum amount, and any later change withdraws that authorization. Start with the smallest budget the platform allows. Meta's minimum depends on your currency.
 
