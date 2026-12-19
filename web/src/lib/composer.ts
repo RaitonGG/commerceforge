@@ -110,13 +110,13 @@ export function drawFrame(ctx: CanvasRenderingContext2D, c: CreativeLike, brand:
         let x = W / 2 - ctx.measureText(l).width / 2;
         ctx.textAlign = 'left';
         words.forEach((w, wi) => {
-          ctx.lineWidth = unit * 1.1; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(w, x, y);
+          ctx.lineWidth = unit * 0.55; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = unit * 1.6; ctx.strokeText(w, x, y); ctx.shadowBlur = 0;
           ctx.fillStyle = before + wi < progress ? pal.accent : '#ffffff'; ctx.fillText(w, x, y);
           x += ctx.measureText(`${w} `).width;
         });
         ctx.textAlign = 'center';
       } else {
-        if (c.captionStyle === 'bold_center') { ctx.lineWidth = unit * 1.2; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineJoin = 'round'; ctx.strokeText(l, W / 2, y); }
+        if (c.captionStyle === 'bold_center') { ctx.lineWidth = unit * 0.6; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineJoin = 'round'; ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = unit * 1.8; ctx.strokeText(l, W / 2, y); ctx.shadowBlur = 0; }
         ctx.fillStyle = '#ffffff'; ctx.fillText(l, W / 2, y);
       }
     });

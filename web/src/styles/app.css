@@ -183,7 +183,7 @@ table.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 .table td { padding: var(--s3) var(--s4); border-bottom: 1px solid var(--outline-variant); vertical-align: middle; }
 .table tr:last-child td { border-bottom: 0; }
 .table tbody tr:hover td { background: var(--surface-c-low); }
-.table tr.selected td { background: color-mix(in srgb, var(--primary-container) 50%, transparent); }
+.table tr.selected td { background: color-mix(in srgb, var(--primary-container) 50%, var(--surface-c-lowest)); }
 .table .r { text-align: right; }
 
 /* ---------- overlays ---------- */
@@ -303,7 +303,7 @@ a.hover-card { color: inherit; } a.hover-card:hover { text-decoration: none; }
 .table .sticky-end { position: sticky; right: 0; background: var(--surface-c-lowest); box-shadow: -1px 0 0 var(--outline-variant); }
 .table tbody tr:hover td.sticky-end { background: var(--surface-c-low); }
 .nowrap { white-space: nowrap; }
-.table tr.selected td.sticky-end { background: var(--surface-c-high); }
+.table tr.selected td.sticky-end { background: color-mix(in srgb, var(--primary-container) 50%, var(--surface-c-lowest)); }
 button.nav-item { border: 0; background: none; width: 100%; text-align: left; cursor: pointer; }
 .mobile-bar button { all: unset; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 1; color: var(--on-surface-variant); font: var(--t-label-s); cursor: pointer; }
 .mobile-bar button.active { color: var(--on-surface); }
@@ -316,3 +316,8 @@ button.nav-item { border: 0; background: none; width: 100%; text-align: left; cu
   .split.launch > aside { order: -1; }
 }
 @media (max-width: 1180px) { .split > aside, .split > aside > section { position: static !important; } }
+.step .sum.clamp2 { min-height: 2lh; }
+.first-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); font: var(--t-body-m); }
+.first-steps li { display: flex; gap: var(--s3); align-items: flex-start; }
+.first-steps .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--secondary-container); color: var(--on-secondary-container, var(--on-surface)); font: var(--t-label-m); }
+.first-project { justify-content: space-between; }

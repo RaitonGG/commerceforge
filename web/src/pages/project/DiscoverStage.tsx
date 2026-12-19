@@ -36,7 +36,7 @@ export default function DiscoverStage({ project: p }: { project: any }) {
         <div className="split">
           <div className="stack lg">
             <section className="stack">
-              <div className="row between"><h3 className="section-title" style={{ margin: 0 }}>Ads for this product</h3><span className="muted small">{references.length} reference · {(refs.data?.length ?? 0) - references.length} evidence</span></div>
+              <div className="row between"><h3 className="section-title" style={{ margin: 0 }}>Ads for this product</h3><span className="muted small">{references.length} of {refs.data?.length ?? 0} ads marked as reference</span></div>
               <p className="muted small" style={{ margin: 0 }}>Reference ads shape your own concepts in Create (hook style, structure, pacing). Their media is never reused.</p>
               <div className="grid auto-s">{(refs.data ?? []).map(a => <AdCard key={a.id} ad={a} onOpen={() => setOpenAd(a.id)} selected={references.includes(a.id)} onToggle={() => toggle(a.id)} />)}</div>
             </section>

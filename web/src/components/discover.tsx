@@ -20,16 +20,16 @@ export function AdCard({ ad, onOpen, selected, onToggle }: { ad: Ad; onOpen: () 
   return (
     <article className="card hover-card" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', outline: selected ? '2px solid var(--primary)' : undefined }}>
       <button onClick={onOpen} style={{ all: 'unset', cursor: 'pointer', display: 'block' }} aria-label={`Open ad by ${ad.advertiser ?? 'unknown advertiser'}`}>
-        <div className={`media ${vertical ? 'ratio-45' : 'ratio-1'}`} style={{ borderRadius: 0 }}>
+        <div className="media ratio-45" style={{ borderRadius: 0 }} data-orientation={vertical ? 'vertical' : 'square'}>
           {m ? <img src={m.url} alt="" loading="lazy" /> : <div className="muted" style={{ display: 'grid', placeItems: 'center', height: '100%', padding: 16, textAlign: 'center' }}>Media not provided by this source</div>}
           <div className="overlay">{ad.isSample && <SampleBadge />}<Badge>{PLATFORM[ad.platform] ?? ad.platform}</Badge></div>
           <div className="overlay-r">{ad.format === 'video' && <Badge><Play size={10} aria-hidden />{ad.durationS ? `${ad.durationS}s` : 'Video'}</Badge>}</div>
         </div>
       </button>
-      <div className="card-body stack sm" style={{ padding: 14 }}>
+      <div className="card-body stack sm" style={{ padding: 14, flex: 1 }}>
         <div className="row between"><b className="ellipsis">{ad.advertiser ?? 'Unknown advertiser'}</b>{ad.active === null ? null : <span className="row small muted"><span className={`dot ${ad.active ? 'live' : ''}`} />{ad.active ? 'Active' : 'Stopped'}</span>}</div>
-        <div className="clamp2 small">{ad.headline || ad.body || <span className="muted">No text</span>}</div>
-        <div className="row between small muted"><span>{ad.platformRunDays !== null ? `${ad.platformRunDays} days running` : `Seen ${ad.observedDays} d`}</span><span className="ellipsis">{ad.landingDomain}</span></div>
+        <div className="clamp2 small" style={{ minHeight: '2lh' }}>{ad.headline || ad.body || <span className="muted">No text</span>}</div>
+        <div className="row between small muted" style={{ marginTop: 'auto' }}><span className="nowrap">{ad.platformRunDays !== null ? `${ad.platformRunDays} days running` : `Seen ${ad.observedDays} d`}</span><span className="ellipsis">{ad.landingDomain}</span></div>
         {onToggle && <Button size="sm" variant={selected ? 'tonal' : 'outlined'} icon={selected ? <Check size={16} /> : undefined} onClick={onToggle}>{selected ? 'Reference ad' : 'Use as reference'}</Button>}
       </div>
     </article>

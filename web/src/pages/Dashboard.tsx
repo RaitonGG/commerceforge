@@ -75,7 +75,17 @@ export default function Dashboard() {
           <div className="row between" style={{ marginBottom: 12 }}><h2 className="section-title" style={{ margin: 0 }}>Projects</h2><Link to="/projects" className="btn text sm">All projects</Link></div>
           <div className="grid auto">
             {[...real, ...(sampleProject ? [sampleProject] : [])].slice(0, 6).map((p: any) => <ProjectCard key={p.id} p={p} />)}
-            {real.length === 0 && !first && <div className="card pad stack" style={{ justifyContent: 'center' }}><b>Your first real project</b><span className="muted">Start from a product group in Discover, or name a product you already have in mind.</span><div><NewProjectButton variant="tonal" /></div></div>}
+            {real.length === 0 && !first && (
+              <div className="card pad stack first-project">
+                <b>Your first real project</b>
+                <ol className="first-steps">
+                  <li><span className="n">1</span><span><b>Pick a product</b><span className="muted"> from a group of ads in Discover, or name one you already sell.</span></span></li>
+                  <li><span className="n">2</span><span><b>Check the numbers</b><span className="muted"> with supplier offers and a break-even ROAS.</span></span></li>
+                  <li><span className="n">3</span><span><b>Build, create, launch</b><span className="muted"> — nothing is published or spent until you authorize it.</span></span></li>
+                </ol>
+                <div className="row wrap"><NewProjectButton variant="tonal" /><Link to="/discover" className="btn text">Browse ads</Link></div>
+              </div>
+            )}
           </div>
         </section>
       )}

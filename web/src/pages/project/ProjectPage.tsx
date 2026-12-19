@@ -49,7 +49,7 @@ export default function ProjectPage() {
         {p.stages.map((s: any, i: number) => (
           <Link key={s.id} to={`/projects/${id}/${s.id}`} className={`step ${s.status} ${stage === s.id ? 'active' : ''}`} aria-current={stage === s.id ? 'step' : undefined}>
             <span className="top"><span className="n">{s.status === 'completed' || s.status === 'approved' ? <Check size={13} aria-hidden /> : s.status === 'processing' ? <Loader2 size={13} className="spin" style={{ animation: 'spin .8s linear infinite' }} aria-hidden /> : i + 1}</span><span className="name">{s.label}</span></span>
-            <span className="sum ellipsis">{STATUS_TEXT[s.status] ?? titleCase(s.status)}{s.summary ? ` · ${s.summary}` : ''}</span>
+            <span className="sum clamp2">{STATUS_TEXT[s.status] ?? titleCase(s.status)}{s.summary ? ` · ${s.summary}` : ''}</span>
             {s.stale.length > 0 && <span className="stale" title={s.stale.join(' ')}><AlertTriangle size={14} className="qa-warn" aria-label="Needs review: upstream changed" /></span>}
           </Link>
         ))}
