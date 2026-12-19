@@ -14,6 +14,7 @@
     "dev:web": "vite --config web/vite.config.ts",
     "build": "vite build --config web/vite.config.ts && tsc -p server/tsconfig.json",
     "start": "node server/dist/index.js",
+    "reset-password": "node server/dist/cli/reset-password.js",
     "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
     "test": "vitest run",
     "verify": "node verify/check.mjs"

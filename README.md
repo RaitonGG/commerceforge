@@ -140,6 +140,14 @@ docker compose up -d
 
 Keep `secret.key` with the database it came from. Both procedures were tested on Docker on 2026-12-19: back up, wipe the volume, restore, sign in.
 
+**Forgot your password?** Set a new one from the server (you type it at a hidden prompt; every session is signed out):
+
+```bash
+docker compose exec commerceforge node server/dist/cli/reset-password.js you@example.com
+```
+
+Without Docker: `npm run build && npm run reset-password -- you@example.com`.
+
 **Update:** `git pull && docker compose build && docker compose up -d`. Migrations run at start and only add tables and columns; take a backup first anyway.
 
 ## Connect your accounts
