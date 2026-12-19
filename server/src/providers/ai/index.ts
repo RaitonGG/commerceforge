@@ -62,7 +62,8 @@ function openAiLike(id: string, name: string, defaultBase: string, docsUrl: stri
       id, name, summary: opts.summary, docsUrl, costs: opts.costs,
       credentials: [
         { key: 'apiKey', label: 'API key', secret: true, optional: opts.keyOptional },
-        { key: 'baseUrl', label: 'Base URL', secret: false, optional: id === 'openai', placeholder: defaultBase },
+        // The base URL is only required where there is no real default (the generic OpenAI-compatible endpoint).
+        { key: 'baseUrl', label: 'Base URL', secret: false, optional: id !== 'openai_compatible', placeholder: defaultBase },
         { key: 'model', label: 'Default model', secret: false, optional: true, placeholder: defaultModel },
       ],
       limitations: id === 'ollama' ? ['Runs on your own hardware; quality depends on the local model.', 'Structured output depends on model support for JSON mode.'] : [],
@@ -71,15 +72,27 @@ function openAiLike(id: string, name: string, defaultBase: string, docsUrl: stri
     async complete(ctx, model, req: AiRequest) {
       const key = opts.keyOptional ? ctx.credentials?.apiKey : need(ctx, name, 'apiKey');
       const url = cleanBase(ctx.credentials?.baseUrl || defaultBase) + '/chat/completions';
+      // Ollama: nobody chose a model and the built-in default isn't pulled, so use one that is installed.
+      if (id === 'ollama' && model === defaultModel) {
+        const installed = await listModels(ctx, cleanBase(ctx.credentials?.baseUrl || defaultBase), key).catch((): string[] => []);
+        if (installed.length && !installed.includes(model)) model = installed[0];
+      }
       const data = await postJson(ctx, name, url, key ? { authorization: `Bearer ${key}` } : {}, {
         model,
         messages: [{ role: 'system', content: req.system }, { role: 'user', content: req.prompt }],
         temperature: req.temperature ?? 0.7,
         max_completion_tokens: req.maxTokens ?? 4096,
         response_format: { type: 'json_schema', json_schema: { name: req.schemaName, schema: req.jsonSchema, strict: false } },
+        // Local thinking models (gemma, qwen, deepseek-r1) otherwise spend the whole token budget reasoning
+        // and return no answer. These are structured-output tasks, so thinking adds time, not quality.
+        ...(id === 'ollama' ? { reasoning_effort: 'none' } : {}),
       });
-      const text = data.choices?.[0]?.message?.content;
-      if (typeof text !== 'string') throw new ProviderError('provider_error', `${name} returned no content.`, id, true);
+      const choice = data.choices?.[0];
+      const text = choice?.message?.content;
+      if (typeof text !== 'string' || !text.trim()) {
+        if (choice?.finish_reason === 'length') throw new ProviderError('provider_error', `${name} ran out of tokens before answering (model ${model}). Try a model without thinking, or a shorter request.`, id, true);
+        throw new ProviderError('provider_error', `${name} returned no content.`, id, true);
+      }
       return { text, inputTokens: data.usage?.prompt_tokens ?? null, outputTokens: data.usage?.completion_tokens ?? null, model: data.model ?? model };
     },
     async test(ctx) {
@@ -87,9 +100,23 @@ function openAiLike(id: string, name: string, defaultBase: string, docsUrl: stri
       const url = cleanBase(ctx.credentials?.baseUrl || defaultBase) + '/models';
       const r = await ctx.fetch(url, { headers: key ? { authorization: `Bearer ${key}` } : {} });
       if (r.status !== 200) throw classifyHttp(name, r.status, r.text);
+      if (id === 'ollama') {
+        let installed: string[] = [];
+        try { installed = ((JSON.parse(r.text)?.data ?? []) as { id: string }[]).map(m => m.id).filter(m => !/embed/i.test(m)); } catch { /* ignore */ }
+        if (!installed.length) throw new ProviderError('bad_request', 'Ollama is running but has no models. In a terminal run “ollama pull gemma3” (or any model), then test again.', id);
+        const chosen = ctx.credentials?.model;
+        if (chosen && !installed.includes(chosen)) throw new ProviderError('bad_request', `Ollama has no model called “${chosen}”. Installed: ${installed.slice(0, 5).join(', ')}${installed.length > 5 ? ` and ${installed.length - 5} more` : ''}. Put one of these in Default model, or run “ollama pull ${chosen}”.`, id);
+        return { ok: true, message: `Ollama reachable. Using ${chosen || installed[0]}${installed.length > 1 ? ` (${installed.length} installed)` : ''}.` };
+      }
       return { ok: true, message: `${name} reachable.` };
     },
   };
+}
+
+async function listModels(ctx: ProviderContext, base: string, key?: string): Promise<string[]> {
+  const r = await ctx.fetch(base + '/models', { headers: key ? { authorization: `Bearer ${key}` } : {} });
+  if (r.status !== 200) return [];
+  return ((JSON.parse(r.text)?.data ?? []) as { id: string }[]).map(m => m.id).filter(m => !/embed/i.test(m)); // embedding models can't chat
 }
 
 export const openai = openAiLike('openai', 'OpenAI', 'https://api.openai.com/v1', 'https://platform.openai.com/docs/api-reference/chat', 'gpt-5-mini', { summary: 'OpenAI models via Chat Completions with JSON schema output.', costs: 'Billed by OpenAI per token on your API account.' });

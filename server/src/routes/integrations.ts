@@ -115,7 +115,7 @@ export function registerIntegrationRoutes(app: FastifyInstance, ctx: AppCtx) {
 
   const AiBody = z.object({
     defaultProvider: z.string().nullable(), defaultModel: z.string().max(100).nullable().optional(),
-    features: z.record(z.enum(['store', 'creative', 'analysis', 'matching']), z.object({ provider: z.string().nullable(), model: z.string().max(100).nullable().optional() })).optional(),
+    features: z.partialRecord(z.enum(['store', 'creative', 'analysis', 'matching']), z.object({ provider: z.string().nullable(), model: z.string().max(100).nullable().optional() })).optional(),
     sendProjectData: z.boolean(),
   });
 

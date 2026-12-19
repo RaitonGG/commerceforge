@@ -83,6 +83,7 @@ function ProviderDrawer({ c, onClose }: { c: any; onClose: () => void }) {
                 )}
               </div>
             )}
+            {info.id === 'openrouter' && canEdit && <OpenRouterSignIn />}
             {info.credentials.map((f: any) => <TextField key={f.key} label={<>{f.label}{f.optional && <span className="muted"> (optional)</span>}</>} type={f.secret ? 'password' : 'text'} autoComplete="off" placeholder={f.placeholder} hint={f.help} value={values[f.key] ?? ''} disabled={!canEdit} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))} />)}
             {!canEdit && <Notice tone="neutral">Only owners and admins can change credentials.</Notice>}
             <div className="row wrap">
@@ -102,5 +103,17 @@ function ProviderDrawer({ c, onClose }: { c: any; onClose: () => void }) {
         <dl className="kv small"><dt>Costs</dt><dd>{info.costs}</dd>{info.docsUrl?.startsWith('http') && <><dt>Docs</dt><dd><a href={info.docsUrl} target="_blank" rel="noreferrer noopener" className="row">Provider documentation <ExternalLink size={12} /></a></dd></>}</dl>
       </div>
     </Drawer>
+  );
+}
+
+/** OpenRouter's own sign-in (PKCE): approve on openrouter.ai and the key comes back by itself. */
+function OpenRouterSignIn() {
+  const onError = useErrorToast();
+  const start = useMutation({ mutationFn: () => post('/api/integrations/openrouter/oauth/start'), onSuccess: (r: any) => { window.location.href = r.url; }, onError });
+  return (
+    <div className="row wrap">
+      <Button variant="filled" loading={start.isPending} onClick={() => start.mutate()}>Sign in with OpenRouter</Button>
+      <span className="small muted">Or paste a key below.</span>
+    </div>
   );
 }

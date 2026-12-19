@@ -212,6 +212,9 @@ table.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 /* ---------- notices ---------- */
 .notice { display: flex; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-md); background: var(--surface-c); color: var(--on-surface-variant); align-items: flex-start; }
 .notice svg { flex: none; margin-top: 2px; }
+/* Long unbroken text (URLs, JSON, tokens) wraps inside the box instead of running past it. */
+.notice > .grow { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+.notice { max-width: 100%; box-sizing: border-box; }
 .notice.info { background: var(--info-container); color: var(--on-info-container); }
 .notice.warning { background: var(--warning-container); color: var(--on-warning-container); }
 .notice.error { background: var(--error-container); color: var(--on-error-container); }

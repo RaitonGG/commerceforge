@@ -47,11 +47,32 @@ const GET_KEYS: Record<string, NonNullable<ProviderInfo['getKeys']>> = {
   shopify: { url: 'https://dev.shopify.com', steps: 'In the Dev Dashboard create a free dev store and an app, install the app on the store, then copy the client ID and secret from the app’s Settings.' },
   meta_ads: { url: 'https://developers.facebook.com/apps', steps: 'Open your app, add the Create and manage ads use case, then use Quickstart to create a sandbox ad account and generate a token. A sandbox account never spends.' },
   tiktok_ads: { url: 'https://business-api.tiktok.com/portal', steps: 'Create a developer app. Its Sandbox Ad Account section shows an advertiser ID and a Generate access token button.' },
-  anthropic: { url: 'https://console.anthropic.com/settings/keys', steps: 'Create a key and paste it here.' },
-  openai: { url: 'https://platform.openai.com/api-keys', steps: 'Create a secret key and paste it here.' },
-  gemini: { url: 'https://aistudio.google.com/apikey', steps: 'Create an API key and paste it here.' },
-  openrouter: { url: 'https://openrouter.ai/settings/keys', steps: 'Sign in with OpenRouter in Settings → AI models, or create a key here and paste it.' },
-  ollama: { url: 'https://ollama.com/download', steps: 'Install Ollama, run “ollama pull llama3.1”, and keep the default address. No key needed.' },
+  anthropic: { url: 'https://platform.claude.com/settings/keys', steps: [
+    { text: 'Sign in to the Claude Console and press Create Key. Copy the key (it starts with sk-ant-) and paste it here.', url: 'https://platform.claude.com/settings/keys', linkLabel: 'Claude Console keys' },
+    { text: 'The API is billed separately from a Claude.ai subscription: add credits under Billing first, or every request is refused.', url: 'https://platform.claude.com/settings/billing', linkLabel: 'Billing' },
+  ] },
+  openai: { url: 'https://platform.openai.com/api-keys', steps: [
+    { text: 'Press Create new secret key, give it a name, and copy it (it starts with sk-). OpenAI shows it only once.', url: 'https://platform.openai.com/api-keys', linkLabel: 'OpenAI API keys' },
+    { text: 'The API is billed separately from ChatGPT Plus: add credit under Billing first, or requests fail with a quota error.', url: 'https://platform.openai.com/settings/organization/billing/overview', linkLabel: 'Billing' },
+  ] },
+  gemini: { url: 'https://aistudio.google.com/apikey', steps: [
+    { text: 'Sign in with your Google account and press Create API key. Copy it and paste it here. Gemini has a free tier, so no card is needed to start.', url: 'https://aistudio.google.com/apikey', linkLabel: 'Google AI Studio keys' },
+  ] },
+  openrouter: { url: 'https://openrouter.ai/settings/keys', steps: [
+    { text: 'Easiest: press Sign in with OpenRouter below and approve. No key to copy.' },
+    { text: 'Or create a key yourself and paste it here.', url: 'https://openrouter.ai/settings/keys', linkLabel: 'OpenRouter keys' },
+    { text: 'Either way, add credits on OpenRouter; free models work without credit.', url: 'https://openrouter.ai/settings/credits', linkLabel: 'Credits' },
+  ] },
+  ollama: { url: 'https://ollama.com/download', steps: [
+    { text: 'Install Ollama on the computer that runs CommerceForge.', url: 'https://ollama.com/download', linkLabel: 'Download Ollama' },
+    { text: 'Download a model in a terminal, for example “ollama pull gemma3”. CommerceForge uses the first model you have unless you name one below.', url: 'https://ollama.com/search', linkLabel: 'Browse models' },
+    { text: 'Leave the fields empty and press Save, then Test connection. No key needed. Fill Base URL only if Ollama runs on another machine (in Docker: http://host.docker.internal:11434/v1).' },
+  ] },
+  openai_compatible: { url: 'https://platform.openai.com/docs/api-reference/chat', steps: [
+    { text: 'Use this for any service that speaks the OpenAI chat API: Groq, Together, DeepSeek, LM Studio, vLLM and others.' },
+    { text: 'Paste the service’s base URL (it usually ends in /v1, for example https://api.groq.com/openai/v1), its API key if it needs one, and a model name from its model list.' },
+    { text: 'Press Save, then Test connection: it asks the service for its model list.' },
+  ] },
   stripe: { url: 'https://dashboard.stripe.com/test/apikeys', steps: 'Keep Test mode on and copy the secret key into STRIPE_SECRET_KEY in .env.' },
 };
 

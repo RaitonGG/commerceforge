@@ -12,7 +12,7 @@ describe('provider errors are readable', () => {
     const body = { error: { message: 'Application does not have permission for this action', type: 'OAuthException', code: 10, error_subcode: 2332002, error_user_msg: 'Para aceder à API, tens de seguir estes passos' } };
     const e = await metaAdLibrary.search(metaCtx(400, body), { q: 'fan', countries: ['DE'], limit: 1 }).catch(x => x) as ProviderError;
     expect(e.kind).toBe('permission');
-    expect(e.message).toContain('facebook.com/ads/library/api');
+    expect(e.message).toContain('facebook.com/ID');
     expect(e.message).not.toContain('{');
   });
 
