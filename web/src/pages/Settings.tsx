@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Trash2, UserPlus, ShieldAlert } from 'lucide-react';
+import { Download, Trash2, UserPlus, ShieldAlert, Bot, Copy } from 'lucide-react';
 import { get, put, post, del } from '../lib/api';
 import { PageHead } from '../components/Shell';
 import { Button, Badge, Notice, PageLoading, ErrorState, TextField, Switch, Dialog, useErrorToast, useToast } from '../components/ui';
@@ -9,7 +9,7 @@ import { useSession } from '../lib/session';
 import { ago } from '../lib/format';
 
 const TABS = [
-  { id: 'account', label: 'Account' }, { id: 'workspace', label: 'Workspace' }, { id: 'ai', label: 'AI models' }, { id: 'members', label: 'Members' },
+  { id: 'account', label: 'Account' }, { id: 'workspace', label: 'Workspace' }, { id: 'ai', label: 'AI models' }, { id: 'members', label: 'Members' }, { id: 'agents', label: 'Agents (MCP)' },
   { id: 'data', label: 'Data and activity' }, { id: 'affiliates', label: 'Referral programs', admin: true }, { id: 'instance', label: 'Instance', admin: true },
 ];
 
@@ -28,6 +28,7 @@ export default function Settings() {
           {tab === 'workspace' && <Workspace s={q.data} />}
           {tab === 'ai' && <Ai s={q.data} />}
           {tab === 'members' && <Members />}
+          {tab === 'agents' && <Agents />}
           {tab === 'data' && <Data />}
           {tab === 'affiliates' && me.user?.isInstanceAdmin && <Affiliates />}
           {tab === 'instance' && me.user?.isInstanceAdmin && <Instance />}
@@ -110,6 +111,76 @@ function Members() {
       </div>
       {adding && <AddMember onClose={() => setAdding(false)} />}
     </section>
+  );
+}
+
+function Agents() {
+  const { me } = useSession();
+  const q = useQuery({ queryKey: ['agent-tokens'], queryFn: () => get('/api/agent-tokens') });
+  const [name, setName] = useState('');
+  const [canSpend, setCanSpend] = useState(false);
+  const [created, setCreated] = useState<{ token: string; name: string; mcpUrl: string } | null>(null);
+  const qc = useQueryClient(); const onError = useErrorToast(); const toast = useToast();
+  const create = useMutation({ mutationFn: () => post('/api/agent-tokens', { name: name.trim(), canSpend }), onSuccess: (d: any) => { setCreated(d); setName(''); setCanSpend(false); qc.invalidateQueries({ queryKey: ['agent-tokens'] }); }, onError });
+  const revoke = useMutation({ mutationFn: (id: string) => del(`/api/agent-tokens/${id}`), onSuccess: () => { qc.invalidateQueries({ queryKey: ['agent-tokens'] }); toast({ text: 'Token revoked. Agents using it are signed out at once.' }); }, onError });
+  const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => toast({ text: 'Copied' }), () => undefined);
+  if (q.isLoading) return <PageLoading />;
+  if (q.isError) return <ErrorState error={q.error} retry={() => q.refetch()} />;
+  const mcpUrl: string = q.data.mcpUrl;
+  const canGrantSpend = me.user?.role !== 'member';
+  const config = (token: string) => JSON.stringify({ mcpServers: { commerceforge: { type: 'http', url: mcpUrl, headers: { Authorization: `Bearer ${token}` } } } }, null, 2);
+  return (
+    <div className="stack">
+      <section className="card">
+        <div className="card-head"><h3>Let an AI agent run CommerceForge</h3></div>
+        <div className="card-body stack">
+          <p>Everything you can do in the app, an agent can do over MCP: research ads, pick a supplier, build the store, write and render videos, prepare campaigns. Connect Claude, Cursor or any MCP client to this address with a token below.</p>
+          <div className="row"><code className="code grow">{mcpUrl}</code><Button size="sm" variant="text" icon={<Copy size={16} />} aria-label="Copy the MCP address" onClick={() => copy(mcpUrl)} /></div>
+          <Notice tone="info">An agent acts as you, with your role, in this workspace. Spending money stays off unless you allow it on the token: without that, an agent can prepare and validate a campaign, and you authorize it here.</Notice>
+        </div>
+      </section>
+      <section className="card">
+        <div className="card-head"><h3>New agent token</h3></div>
+        <div className="card-body stack">
+          <TextField label="Name" placeholder="Claude on my laptop" value={name} maxLength={80} onChange={e => setName(e.target.value)} hint="So you know which agent is which when you revoke one." />
+          <label className="row" htmlFor="tok-spend">
+            <Switch id="tok-spend" checked={canSpend} onChange={setCanSpend} label="Allow authorizing ad spend and publishing" />
+            <span className="grow">Allow authorizing ad spend and publishing{!canGrantSpend && <span className="small muted"> (owners and admins only)</span>}</span>
+          </label>
+          {canSpend && <Notice tone="warning" title="This agent can spend money">It can authorize an exact maximum spend, publish campaigns to Meta and TikTok, resume them and raise budgets, up to what it authorizes. Give this only to an agent you trust with your ad accounts.</Notice>}
+          <div><Button variant="filled" icon={<Bot size={16} />} disabled={!name.trim() || (canSpend && !canGrantSpend)} loading={create.isPending} onClick={() => create.mutate()}>Create token</Button></div>
+        </div>
+      </section>
+      <section className="card">
+        <div className="card-head"><h3>Your agent tokens</h3></div>
+        {q.data.tokens.length === 0 ? <div className="card-body"><p className="muted">No tokens yet.</p></div> : (
+          <div className="list">
+            {q.data.tokens.map((t: any) => (
+              <div key={t.id} className="list-item">
+                <div className="avatar" aria-hidden><Bot size={18} /></div>
+                <div className="grow">
+                  <div className="row"><b>{t.name}</b>{t.canSpend ? <Badge tone="warning">Can spend</Badge> : <Badge tone="outline">No spending</Badge>}</div>
+                  <div className="small muted"><span className="mono">{t.prefix}…</span> · created {ago(t.createdAt)} · {t.lastUsedAt ? `last used ${ago(t.lastUsedAt)}` : 'never used'}</div>
+                </div>
+                <Button size="sm" variant="text" aria-label={`Revoke ${t.name}`} icon={<Trash2 size={16} />} loading={revoke.isPending && revoke.variables === t.id} onClick={() => revoke.mutate(t.id)} />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+      {created && (
+        <Dialog title={`Token for ${created.name}`} onClose={() => setCreated(null)} actions={<Button variant="filled" onClick={() => setCreated(null)}>Done</Button>}>
+          <div className="stack">
+            <Notice tone="warning">Copy it now. It is shown once and stored only as a hash.</Notice>
+            <div className="row"><code className="code grow" style={{ wordBreak: 'break-all' }}>{created.token}</code><Button size="sm" variant="tonal" icon={<Copy size={16} />} onClick={() => copy(created.token)}>Copy</Button></div>
+            <div className="small muted">Claude Code: <span className="mono">claude mcp add --transport http commerceforge {created.mcpUrl} --header "Authorization: Bearer …"</span></div>
+            <div className="small muted">Other MCP clients (JSON config):</div>
+            <pre className="code" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0 }}>{config(created.token)}</pre>
+            <div><Button size="sm" variant="text" icon={<Copy size={16} />} onClick={() => copy(config(created.token))}>Copy config</Button></div>
+          </div>
+        </Dialog>
+      )}
+    </div>
   );
 }
 

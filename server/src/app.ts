@@ -6,6 +6,9 @@ import { resolve } from 'node:path';
 import { ZodError } from 'zod';
 import { SsrfError } from './security.js';
 import type { AppCtx } from './context.js';
+import { humanOnly, spendRule } from './http/agentPolicy.js';
+import { registerAgentTokenRoutes } from './http/agentTokens.js';
+import { registerMcp } from './mcp/server.js';
 import { HttpError } from './http/errors.js';
 import { loadAuth, registerAuthRoutes } from './http/auth.js';
 import { ProviderError } from './providers/types.js';
@@ -60,7 +63,16 @@ export async function buildApp(ctx: AppCtx, opts: { logger?: boolean } = {}): Pr
     if (!path.startsWith('/api/')) return;
     reply.header('cache-control', 'no-store');
     req.auth = loadAuth(ctx, req);
+    if (!req.auth && req.headers.authorization && !PUBLIC.some(r => r.test(path))) throw new HttpError(401, 'This agent token is not valid or was revoked.', 'unauthenticated');
     if (!req.auth && !PUBLIC.some(r => r.test(path))) throw new HttpError(401, 'Sign in to continue.', 'unauthenticated');
+    if (req.auth?.agent) {
+      // Agent tokens carry no cookie, so cross-site request checks do not apply; these rules do.
+      const h = humanOnly(req.method, path);
+      if (h) throw new HttpError(403, h.reason, 'human_only');
+      const sp = spendRule(req.method, path);
+      if (sp && !req.auth.agent.canSpend) throw new HttpError(403, `This agent token cannot ${sp.what}. A person can do it in the app, or create a token with the spend permission in Settings → Agents.`, 'spend_not_allowed');
+      return;
+    }
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && !NO_CSRF.some(r => r.test(path))) {
       const origin = req.headers.origin;
       if (origin) {
@@ -91,7 +103,12 @@ export async function buildApp(ctx: AppCtx, opts: { logger?: boolean } = {}): Pr
     return reply.status(500).send({ error: 'Something went wrong on the server. The error was logged.', code: 'internal' });
   });
 
+  // Every route is recorded so the MCP endpoint can offer it as a tool.
+  const routes: { method: string; url: string }[] = [];
+  app.addHook('onRoute', r => { for (const m of ([] as string[]).concat(r.method)) routes.push({ method: m, url: r.url }); });
+
   registerAuthRoutes(app, ctx);
+  registerAgentTokenRoutes(app, ctx);
   registerMiscRoutes(app, ctx);
   registerProjectRoutes(app, ctx);
   registerDiscoverRoutes(app, ctx);
@@ -102,6 +119,8 @@ export async function buildApp(ctx: AppCtx, opts: { logger?: boolean } = {}): Pr
   registerAssetRoutes(app, ctx);
   registerIntegrationRoutes(app, ctx);
   registerBillingRoutes(app, ctx);
+  registerMcp(app, ctx, routes);
+  app.decorate('cfRoutes', routes);
 
   const dist = resolve(findRoot(), 'web', 'dist');
   if (existsSync(resolve(dist, 'index.html'))) {

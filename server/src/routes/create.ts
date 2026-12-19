@@ -12,6 +12,10 @@ import { activity } from '../services/audit.js';
 import { HttpError } from '../http/errors.js';
 import { PermanentJobError } from '../jobs/queue.js';
 import { rng } from '../generators/context.js';
+import { renderMp4 } from '../services/render.js';
+import { checkMediaAllowance, recordUsage } from '../services/billing.js';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 export const PLATFORM_SPECS = {
   meta: { label: 'Meta (Reels/Feed)', aspects: ['9:16', '1:1', '4:5', '16:9'], maxDurationS: 90, minDurationS: 1, primaryTextMax: 125, headlineMax: 40 },
@@ -159,6 +163,29 @@ export function registerCreateRoutes(app: FastifyInstance, ctx: AppCtx) {
     return { patterns: analysis.patterns.length };
   });
 
+  ctx.jobs.register('create.render', async (job) => {
+    const { projectId, creativeId, aspect } = job.payload as { projectId: string; creativeId: string; aspect: string };
+    const p = getProject(ctx, job.job.org_id, projectId);
+    const row = creative(p, creativeId);
+    const v = latest(ctx, row);
+    const brand = genContext(ctx, p).brand ?? null;
+    checkMediaAllowance(ctx, p.org_id);
+    job.progress('Rendering frames');
+    const content = { ...v.content, aspect } as unknown as Parameters<typeof renderMp4>[2];
+    const { bytes, durationS } = await renderMp4(ctx, p.org_id, content, brand, aspect, f => job.progress(`Rendering ${Math.round(f * 100)}%`));
+    recordUsage(ctx, p.org_id, 'media_render', 1);
+    const id = uid('ast');
+    const dir = resolve(ctx.cfg.dataDir, 'assets', p.org_id);
+    mkdirSync(dir, { recursive: true });
+    const path = resolve(dir, id);
+    writeFileSync(path, bytes, { mode: 0o600 });
+    ctx.db.run('INSERT INTO assets (id, org_id, project_id, kind, name, mime, bytes, path, origin, license, meta, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, p.org_id, p.id, 'creative_video', `${v.content.title} ${aspect.replace(':', 'x')}.mp4`, 'video/mp4', bytes.length, path, 'generated_in_app', 'Rendered in CommerceForge from your project images',
+      JSON.stringify({ creativeId: row.id, version: row.current_version, aspect, durationS, renderedBy: 'server' }), now());
+    activity(ctx, { orgId: p.org_id, projectId: p.id, action: 'create.video_rendered', detail: { creativeId: row.id, aspect, assetId: id } });
+    return { assetId: id, url: `/api/assets/${id}/file`, aspect, durationS, bytes: bytes.length };
+  }, { manualRetry: false });
+
   ctx.jobs.register('create.concepts', async (job) => {
     const { projectId, count } = job.payload as { projectId: string; count: number };
     const p = getProject(ctx, job.job.org_id, projectId);
@@ -195,6 +222,14 @@ export function registerCreateRoutes(app: FastifyInstance, ctx: AppCtx) {
     const { count } = z.object({ count: z.number().int().min(1).max(6).default(3) }).parse(req.body ?? {});
     if (!ctx.db.get(`SELECT 1 FROM project_ads WHERE project_id = ? AND role = 'reference'`, p.id)) throw new HttpError(409, 'Save at least one reference ad in Discover first.');
     return { jobId: ctx.jobs.enqueue({ orgId: p.org_id, projectId: p.id, kind: 'create.concepts', payload: { projectId: p.id, count } }).id };
+  });
+
+  app.post('/api/projects/:id/create/:cid/render', async (req) => {
+    const p = getProject(ctx, org(req), (req.params as { id: string }).id);
+    const c = creative(p, (req.params as { cid: string }).cid);
+    const { aspect } = z.object({ aspect: z.enum(['9:16', '1:1', '4:5', '16:9']).default('9:16') }).parse(req.body ?? {});
+    checkMediaAllowance(ctx, p.org_id);
+    return { jobId: ctx.jobs.enqueue({ orgId: p.org_id, projectId: p.id, kind: 'create.render', payload: { projectId: p.id, creativeId: c.id, aspect } }).id };
   });
 
   app.put('/api/projects/:id/create/:cid', async (req) => {

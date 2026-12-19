@@ -7,6 +7,8 @@ COPY . .
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-bookworm-slim
+# ffmpeg encodes videos rendered on the server (MCP agents and the API).
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8787 COMMERCEFORGE_DATA_DIR=/data
 WORKDIR /app
 COPY --from=build /app/package.json ./

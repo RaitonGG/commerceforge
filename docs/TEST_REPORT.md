@@ -6,11 +6,11 @@ Date: 2026-12-19. Everything below was run on the owner's machine (macOS, Node 2
 
 | Check | Result |
 |---|---|
-| `npx vitest run` | 10 files, 74 tests pass (2026-12-19) |
+| `npx vitest run` | 12 files, 87 tests pass (2026-12-19) |
 | `npx tsc -p server/tsconfig.json --noEmit` | clean |
 | `npx tsc -p web/tsconfig.json --noEmit` | clean |
 | `npm run build` then `node server/dist/index.js` (NODE_ENV=production) | boots, `/api/health` ok, app served, key file created with mode 0600 |
-| Docker image | **not built or run** in this session |
+| Docker image | built and run with an MCP render (see below) |
 
 What the tests cover:
 
@@ -34,7 +34,24 @@ What the tests cover:
   - The planted case is exact to the cent (break-even ROAS 1.60).
   - A missing input gives null, not zero.
   - Supplier prices are copied only when they are in the same currency.
+- **Agents over MCP (`mcp.test.ts`)**:
+  - Every `/api` route is an MCP tool, a human-only action or listed plumbing with a reason; every tool has a description and a unique name; no catalog entry points at a route that no longer exists.
+  - `/mcp` refuses requests without a valid agent token, including requests with only a browser session cookie.
+  - Initialize, notifications, ping and tools/list follow the protocol.
+  - The sample project runs from Discover to a validated campaign entirely through tools.
+  - A token without the spend permission is refused authorize and publish; a token with it reaches the route, where the sample rule still refuses.
+  - Files upload and download as base64; tokens cannot manage tokens, change the password or delete the account; a member cannot create a spend token; a revoked token stops working at once.
+- **Server rendering (`render.test.ts`)**: a sample concept renders to an H.264 MP4 that counts as the rendered video. Captions are drawn in Inter, not as missing-glyph boxes (this test fails when the bug is put back).
 - **Static serving (`static.test.ts`)**: the app shell is served at deep links with a CSP. Bundles are cached as immutable, and unknown bundles return 404.
+
+## Agents over MCP, by hand (2026-12-19)
+
+On a local instance with an existing database (migration 2 applied cleanly):
+
+- Settings → Agents (MCP) at phone width: created a token; the spend warning shows when the permission is on; the one-time dialog shows the token, the Claude Code command and a JSON config.
+- An HTTP MCP session with that token: protocol 2025-06-18, 109 tools, ran the sample from Discover to a server render. The 9:16 video (19.2 s, 720×1280 H.264) rendered in 6.1 s and was attached to the concept. Authorize was refused with `spend_not_allowed`.
+- A frame of that first render showed captions as boxes. Fixed (one Inter file registered) and covered by a test.
+- Docker image (linux/arm64, ffmpeg 5.1.9): built and run in a fresh container. Created an account and token over HTTP, then ran the same MCP session: 109 tools, the sample from Discover to a 28 s 9:16 render in 10.8 s, captions drawn in Inter, authorize refused with `spend_not_allowed`. The container and image were removed afterwards.
 
 ## Property ledger (`verify/ledger.tsv`)
 

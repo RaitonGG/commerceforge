@@ -7,7 +7,8 @@
 <p align="center">
   <b>From a winning ad to a launch-ready campaign, in one workspace.</b><br>
   Find products that already sell, source them at a real margin, build the store, make original video ads,<br>
-  and launch on Meta and TikTok, without a single invented number and without spending a cent you did not authorize.
+  and launch on Meta and TikTok, without a single invented number and without spending a cent you did not authorize.<br>
+  <b>Or hand the whole job to your AI agent:</b> every action in the app is an MCP tool.
 </p>
 
 <p align="center">
@@ -22,6 +23,7 @@
   <img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-2E4C8F">
   <img alt="Self-hostable with Docker" src="https://img.shields.io/badge/self--host-Docker-2E4C8F">
   <img alt="Bring your own AI: Claude, GPT, Gemini, Ollama" src="https://img.shields.io/badge/AI-Claude%20·%20GPT%20·%20Gemini%20·%20Ollama-2E4C8F">
+  <img alt="Every action available over MCP" src="https://img.shields.io/badge/MCP-every%20action-2E4C8F">
 </p>
 
 <p align="center">
@@ -39,6 +41,24 @@ Most product-research tools show a "revenue" or "sales" figure for ads they have
 - **Your ads are your own.** Competitor ads teach structure (hook, pacing, call to action). Their footage, music, logos and voices are never reused.
 - **The supplier ranking cannot be bought.** Suppliers rank by match, landed cost, delivery and ratings. Affiliate status never moves a result.
 
+## Built for AI agents: every action is an MCP tool
+
+Point Claude, Cursor or any MCP client at your CommerceForge and it can do everything you can do in the app. Not a handful of read-only endpoints: **all of it**. Research ads, group products, pick a supplier, set the price, write and approve the store, write ad concepts, **render the videos on the server**, and prepare the campaign.
+
+```bash
+claude mcp add --transport http commerceforge https://your-commerceforge/mcp \
+  --header "Authorization: Bearer cfa_…"
+```
+
+> *"Find a product that's been running ads in Germany for a month, source it under €8 landed, build the store and make three 9:16 videos."* Your agent does it end to end, and you review the result in the app.
+
+- **Complete by construction.** The MCP server is generated from the app's own routes, and a test fails the build if any action is missing. A new feature ships with its tool, or it does not ship.
+- **Same rules as you.** Agents act through the same routes, with your role, plan limits, validation and audit trail. Nothing the app refuses you, it allows an agent.
+- **Your money stays yours.** Tokens cannot spend by default. An agent prepares and validates the campaign, and you authorize the exact maximum. Give a token the spend permission only if you want an agent to publish on its own; even then it must name the exact figure, and any change withdraws it.
+- **Revocable in one click.** Create a token per agent in Settings → Agents (MCP). Each shows when it was last used, and revoking it signs the agent out at once.
+
+Setup takes a minute: [docs/MCP.md](docs/MCP.md).
+
 ## Five stages, one project per product
 
 | | |
@@ -46,7 +66,7 @@ Most product-research tools show a "revenue" or "sales" figure for ads they have
 | **1 · Discover**<br>Search the Meta and TikTok ad libraries. Ads selling the same product are grouped across advertisers and scored on evidence: distinct advertisers, longest run, countries, creatives. | ![Discover](docs/screenshots/discover.jpg) |
 | **2 · Source**<br>Match suppliers on AliExpress and CJdropshipping. Compare landed cost and delivery, then get unit economics to the cent: contribution, break-even ROAS, break-even CPA. | ![Source](docs/screenshots/source.jpg) |
 | **3 · Build**<br>A complete store draft (brand, product page, FAQ, policies) written from the product and supplier facts. Preview it on desktop and phone, keep every version, and push it to Shopify as a draft or export a CSV. | ![Build](docs/screenshots/build.jpg) |
-| **4 · Create**<br>Original ad concepts that follow the patterns of the winning ads. Render them to video in your browser in 9:16, 1:1, 4:5 and 16:9, run the claim checks, approve. | ![Create](docs/screenshots/create.jpg) |
+| **4 · Create**<br>Original ad concepts that follow the patterns of the winning ads. Render them to video in 9:16, 1:1, 4:5 and 16:9, in your browser or on the server, run the claim checks, approve. | ![Create](docs/screenshots/create.jpg) |
 | **5 · Launch**<br>Meta and TikTok campaign drafts prefilled from everything above. Review it, authorize the exact maximum, publish. Pause and resume from the app; results are the platform's own numbers. | ![Launch](docs/screenshots/launch.jpg) |
 
 <p align="center">
@@ -69,6 +89,7 @@ Every new workspace includes a **guided sample project** with fictional ads, sup
 | Server and updates | You | Included | Included | Included |
 | AI requests | Your own key or local Ollama | 300/month | 1,200/month | 4,000/month |
 | Video renders | Unlimited | 20/month | 100/month | 400/month |
+| AI agents over MCP | ✓ | ✓ | ✓ | ✓ |
 | | [Deploy on Hostinger](#self-host-in-one-click) | [Start Starter](#hosted) | [Start Growth](#hosted) | [Start Scale](#hosted) |
 
 Ad spend is always billed by Meta or TikTok to your own ad account. CommerceForge never touches it.
@@ -138,6 +159,8 @@ What each integration can and cannot do is listed in [docs/PROVIDERS.md](docs/PR
 
 **Do I need an AI subscription?** No. Built-in templates write complete stores and ad concepts. Connect Claude, GPT, Gemini or a free local Ollama model for better copy. Project data is sent to an AI provider only after you turn that on.
 
+**Can my AI agent run it?** Yes. Every action in the app is an MCP tool, including server-side video rendering. Create a token in Settings → Agents (MCP) and connect any MCP client. Spending stays with you unless you give a token that permission. See [docs/MCP.md](docs/MCP.md).
+
 **Is it really open source?** Yes, under AGPL-3.0. Use it, change it and run it for your own business for free. If you run a modified version as a service for others, you share your changes under the same license. Companies that want other terms can ask for a commercial license.
 
 ---
@@ -185,6 +208,7 @@ CommerceForge ships with every referral program **off** and no IDs. An instance 
 
 ## Documentation
 
+- [Connect an AI agent over MCP](docs/MCP.md)
 - [Testing with real accounts](docs/TESTING_WITH_REAL_ACCOUNTS.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Providers: what works, what is unverified, what is not possible](docs/PROVIDERS.md) and the [research notes](docs/PROVIDER_RESEARCH.md)

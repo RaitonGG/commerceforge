@@ -109,7 +109,7 @@ export async function assertPublicUrl(raw: string, opts: { allowHttp?: boolean; 
 export interface FetchOpts { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number; allowPrivate?: boolean; allowHttp?: boolean; maxBytes?: number; }
 
 /** fetch with SSRF guard, timeout, no redirects to private hosts and a body size cap. */
-export async function safeFetch(raw: string, opts: FetchOpts = {}): Promise<{ status: number; headers: Headers; text: string }> {
+export async function safeFetch(raw: string, opts: FetchOpts = {}): Promise<{ status: number; headers: Headers; text: string; bytes: Buffer }> {
   let url = await assertPublicUrl(raw, opts);
   for (let hop = 0; hop < 4; hop++) {
     const ctrl = new AbortController();
@@ -133,7 +133,8 @@ export async function safeFetch(raw: string, opts: FetchOpts = {}): Promise<{ st
           chunks.push(value);
         }
       }
-      return { status: res.status, headers: res.headers, text: Buffer.concat(chunks).toString('utf8') };
+      const bytes = Buffer.concat(chunks);
+      return { status: res.status, headers: res.headers, text: bytes.toString('utf8'), bytes };
     } finally {
       clearTimeout(timer);
     }

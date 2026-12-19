@@ -9,7 +9,10 @@ import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export type Role = 'owner' | 'admin' | 'member';
-export interface AuthInfo { userId: string; orgId: string; role: Role; email: string; name: string; isInstanceAdmin: boolean; csrf: string; }
+export interface AuthInfo { userId: string; orgId: string; role: Role; email: string; name: string; isInstanceAdmin: boolean; csrf: string;
+  /** Set when the request was signed with an agent token (MCP or API) instead of a browser session. */
+  agent?: { tokenId: string; canSpend: boolean };
+}
 
 declare module 'fastify' {
   interface FastifyRequest { auth?: AuthInfo; }
@@ -38,7 +41,23 @@ export function createSession(ctx: AppCtx, reply: FastifyReply, userId: string, 
   return csrf;
 }
 
+export const AGENT_TOKEN_PREFIX = 'cfa_';
+
+/** Agent tokens: `Authorization: Bearer cfa_…`. Bound to one user in one workspace, with that member's role. */
+export function loadAgentAuth(ctx: AppCtx, header: string | undefined): AuthInfo | undefined {
+  const m = header?.match(/^Bearer\s+(cfa_[A-Za-z0-9_-]{20,200})$/);
+  if (!m) return undefined;
+  const row = ctx.db.get<{ id: string; user_id: string; org_id: string; can_spend: number; role: Role; email: string; name: string; is_instance_admin: number }>(
+    `SELECT t.id, t.user_id, t.org_id, t.can_spend, m.role, u.email, u.name, u.is_instance_admin
+     FROM api_tokens t JOIN users u ON u.id = t.user_id JOIN memberships m ON m.user_id = t.user_id AND m.org_id = t.org_id
+     WHERE t.token_hash = ? AND t.revoked_at IS NULL`, sha256(m[1]));
+  if (!row) return undefined;
+  ctx.db.run('UPDATE api_tokens SET last_used_at = ? WHERE id = ?', now(), row.id);
+  return { userId: row.user_id, orgId: row.org_id, role: row.role, email: row.email, name: row.name, isInstanceAdmin: !!row.is_instance_admin, csrf: '', agent: { tokenId: row.id, canSpend: !!row.can_spend } };
+}
+
 export function loadAuth(ctx: AppCtx, req: FastifyRequest): AuthInfo | undefined {
+  if (req.headers.authorization) return loadAgentAuth(ctx, req.headers.authorization);
   const raw = req.cookies?.[COOKIE];
   if (!raw) return undefined;
   const row = ctx.db.get<{ user_id: string; org_id: string; csrf: string; expires_at: string; role: Role; email: string; name: string; is_instance_admin: number }>(
