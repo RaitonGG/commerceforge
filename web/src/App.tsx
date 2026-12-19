@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { Component, Suspense, useEffect, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, setCsrf } from './lib/api';
@@ -6,15 +6,16 @@ import { SessionCtx, type Me } from './lib/session';
 import { Shell } from './components/Shell';
 import { PageLoading, ErrorState } from './components/ui';
 import { AuthPage } from './pages/Auth';
+import { page } from './lib/page';
 
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const Projects = lazy(() => import('./pages/Projects'));
-const ProjectPage = lazy(() => import('./pages/project/ProjectPage'));
-const DiscoverPage = lazy(() => import('./pages/Discover'));
-const Assets = lazy(() => import('./pages/Assets'));
-const Integrations = lazy(() => import('./pages/Integrations'));
-const Settings = lazy(() => import('./pages/Settings'));
-const Billing = lazy(() => import('./pages/Billing'));
+const Dashboard = page(() => import('./pages/Dashboard'));
+const Projects = page(() => import('./pages/Projects'));
+const ProjectPage = page(() => import('./pages/project/ProjectPage'));
+const DiscoverPage = page(() => import('./pages/Discover'));
+const Assets = page(() => import('./pages/Assets'));
+const Integrations = page(() => import('./pages/Integrations'));
+const Settings = page(() => import('./pages/Settings'));
+const Billing = page(() => import('./pages/Billing'));
 
 export function App() {
   const qc = useQueryClient();

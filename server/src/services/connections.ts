@@ -78,7 +78,7 @@ export function recordResult(ctx: AppCtx, orgId: string, provider: string, ok: b
 /** Connections as the UI sees them: never the secret values, only masks. */
 export function listConnections(ctx: AppCtx, orgId: string) {
   const rows = ctx.db.all<ConnectionRow>('SELECT * FROM connections WHERE org_id = ?', orgId);
-  return allProviderInfo().map(info => {
+  return allProviderInfo().filter(info => ctx.cfg.sampleMode || info.id !== 'sample').map(info => {
     const row = rows.find(r => r.provider === info.id);
     const creds = row ? credentials(ctx, orgId, info.id) ?? {} : {};
     return {

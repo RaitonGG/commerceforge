@@ -37,6 +37,7 @@ describe('demo data is off by default', () => {
     const c = new Client(t.app); await c.signup();
     expect((await c.post('/api/onboarding/sample')).statusCode).toBe(403);
     expect((await c.get('/api/providers')).data.some((p: any) => p.id === 'sample')).toBe(false);
+    expect((await c.get('/api/integrations')).data.connections.some((x: any) => x.info.id === 'sample')).toBe(false);
     expect((await c.get('/api/auth/me')).data.sampleMode).toBe(false);
     await t.close();
   });

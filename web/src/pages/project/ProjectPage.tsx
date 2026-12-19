@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, AlertTriangle, Check, Loader2, History } from 'lucide-react';
@@ -7,11 +7,12 @@ import { PageLoading, ErrorState, SampleBadge, Badge, Button, Drawer } from '../
 import { ProjectMenu, RenameDialog } from '../Projects';
 import { ago, titleCase } from '../../lib/format';
 
-const DiscoverStage = lazy(() => import('./DiscoverStage'));
-const SourceStage = lazy(() => import('./SourceStage'));
-const BuildStage = lazy(() => import('./BuildStage'));
-const CreateStage = lazy(() => import('./CreateStage'));
-const LaunchStage = lazy(() => import('./LaunchStage'));
+import { page } from '../../lib/page';
+const DiscoverStage = page(() => import('./DiscoverStage'));
+const SourceStage = page(() => import('./SourceStage'));
+const BuildStage = page(() => import('./BuildStage'));
+const CreateStage = page(() => import('./CreateStage'));
+const LaunchStage = page(() => import('./LaunchStage'));
 const STAGE_COMPONENTS: Record<string, React.ComponentType<{ project: any }>> = { discover: DiscoverStage, source: SourceStage, build: BuildStage, create: CreateStage, launch: LaunchStage };
 
 const STATUS_TEXT: Record<string, string> = { not_started: 'Not started', ready: 'Ready', processing: 'Working', needs_input: 'Needs input', review: 'Review', approved: 'Approved', completed: 'Done', blocked: 'Waiting', failed: 'Failed' };
